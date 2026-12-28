@@ -1,0 +1,29 @@
+pkgname=soet-neo
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Sistema de organização de escala de trabalho"
+arch=('any')
+url="https://github.com/John-BrenoF/soet-neo"
+license=('MIT')
+depends=('python' 'pyside6' 'python-openpyxl')
+checkdepends=('python-pytest')
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+check() {
+    cd "$pkgname-$pkgver"
+    QT_QPA_PLATFORM=offscreen python -m pytest -q
+}
+
+package() {
+    cd "$pkgname-$pkgver"
+    install -d "$pkgdir/usr/lib/soet-neo"
+    cp -r core ui assets main.py requirements.txt "$pkgdir/usr/lib/soet-neo/"
+    find "$pkgdir/usr/lib/soet-neo" -name '__pycache__' -type d -prune -exec rm -rf {} +
+    install -d "$pkgdir/usr/bin"
+    printf '#!/bin/sh\nexec python /usr/lib/soet-neo/main.py "$@"\n' > "$pkgdir/usr/bin/soet"
+    chmod 755 "$pkgdir/usr/bin/soet"
+    install -d "$pkgdir/usr/share/applications"
+    printf '[Desktop Entry]\nType=Application\nName=SOET\nGenericName=Escala de trabalho\nExec=soet\nIcon=soet-neo\nTerminal=false\nCategories=Office;\n' > "$pkgdir/usr/share/applications/soet-neo.desktop"
+    install -Dm644 assets/icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/soet-neo.svg"
+}

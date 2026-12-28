@@ -1,0 +1,158 @@
+from datetime import date
+
+import pytest
+from PySide6.QtWidgets import QApplication, QCheckBox, QDialog
+
+from ui.data_view import DadosView
+from ui.employees_view import FuncionarioDialog, FuncionariosView
+from ui.main_window import MainWindow
+from ui.models_view import ModelosView
+from ui.rules_view import RegraDialog, RestricoesView
+from ui.schedule_view import AgendaView
+
+
+@pytest.fixture(scope="session")
+def qapp():
+    return QApplication.instance() or QApplication([])
+
+
+def criar_agenda(contexto, qapp):
+    vista = AgendaView(contexto)
+    vista.campo_ano.setValue(2026)
+    vista.campo_mes.setCurrentIndex(11)
+    vista.atualizar()
+    return vista
+
+
+def test_janela_principal(qapp, contexto):
+    janela = MainWindow(contexto)
+    assert "SOET" in janela.windowTitle()
+    assert janela.paginas.count() == 5
+    assert len(janela.botoes_nav) == 5
+    janela.trocar_pagina(3)
+    assert janela.paginas.currentIndex() == 3
+    assert janela.botoes_nav[3].isChecked()
+    janela._atualizar_tudo()
+    janela.close()
+
+
+def test_agenda_grade_mensal(qapp, contexto, equipe):
+    vista = criar_agenda(contexto, qapp)
+    assert vista.tabela.rowCount() == 6
+    assert vista.tabela.columnCount() == 31
+    assert vista.tabela.verticalHeaderItem(0).text() == "Rodrigo"
+    assert vista.tabela.horizontalHeaderItem(13).text() == "14\nSeg"
+    assert vista.chips_layout.count() == 6
+
+
+def test_agenda_clique_altera_funcionario(qapp, contexto, equipe):
+    vista = criar_agenda(contexto, qapp)
+    mensagens = []
+    vista.mensagem.connect(mensagens.append)
+    item = vista.tabela.item(0, 13)
+    vista._celula_clicada(item)
+    assert contexto.escala.obter_dia(date(2026, 12, 14)) == {
+        "trabalham": [equipe["rodrigo"]]
+    }
+    assert any("Rodrigo" in texto for texto in mensagens)
+    vista._celula_clicada(vista.tabela.item(0, 13))
+    assert contexto.escala.obter_dia(date(2026, 12, 14)) == {"trabalham": []}
+
+
+def test_agenda_bloqueia_periodo_anterior(qapp, contexto, equipe):
+    vista = criar_agenda(contexto, qapp)
+    mensagens = []
+    vista.mensagem.connect(mensagens.append)
+    vista._celula_clicada(vista.tabela.item(0, 0))
+    assert contexto.escala.obter_dia(date(2026, 12, 1)) is None
+    assert any("14/12/2026" in texto for texto in mensagens)
+
+
+def test_agenda_visao_anual(qapp, contexto, equipe):
+    vista = criar_agenda(contexto, qapp)
+    vista.botao_ano.setChecked(True)
+    assert vista.modo_ano is True
+    assert vista.paginas.currentIndex() == 1
+    assert vista.grade_ano.count() == 12
+    vista.botao_ano.setChecked(False)
+    assert vista.paginas.currentIndex() == 0
+
+
+def test_agenda_modelo_da_semana(qapp, contexto, equipe):
+    contexto.modelos.definir_dia("a", 0, [equipe["ana"]])
+    vista = criar_agenda(contexto, qapp)
+    seletor = vista.seletores_semana[date(2026, 12, 14)]
+    seletor.setCurrentIndex(1)
+    assert contexto.escala.modelo_da_semana(date(2026, 12, 14)) == "a"
+    assert vista.builder.resolver_dia(date(2026, 12, 14)) == [equipe["ana"]]
+
+
+def test_modelos_view_edicao(qapp, contexto, equipe):
+    vista = ModelosView(contexto)
+    marcas = vista.abas["a"].findChildren(QCheckBox)
+    assert len(marcas) == 42
+    marcas[0].setChecked(True)
+    assert contexto.modelos.obter("a").dias[0] == [equipe["rodrigo"]]
+    marcas[6].setChecked(True)
+    assert contexto.modelos.obter("a").dias[1] == [equipe["rodrigo"]]
+    marcas[0].setChecked(False)
+    assert contexto.modelos.obter("a").dias[0] == []
+
+
+def test_funcionarios_view(qapp, contexto, equipe):
+    vista = FuncionariosView(contexto)
+    assert vista.tabela.rowCount() == 6
+    contexto.funcionarios.adicionar("Novo", "M", ["caixa"])
+    vista.refresh()
+    assert vista.tabela.rowCount() == 7
+    assert vista.tabela.item(6, 0).text() == "Novo"
+
+
+def test_dialogo_funcionario(qapp):
+    dialogo = FuncionarioDialog()
+    dialogo.campo_nome.setText("  ")
+    dialogo._aceitar()
+    assert dialogo.result() != QDialog.Accepted
+    dialogo.campo_nome.setText("Maria")
+    dialogo.campo_sexo.setCurrentIndex(2)
+    dialogo.campo_grupos.setText("caixa, folga")
+    dialogo._aceitar()
+    assert dialogo.result() == QDialog.Accepted
+    assert dialogo.dados() == {
+        "nome": "Maria",
+        "sexo": "F",
+        "grupos": ["caixa", "folga"],
+        "ativo": True,
+    }
+
+
+def test_restricoes_view(qapp, contexto, regras_exemplo):
+    vista = RestricoesView(contexto)
+    assert vista.tabela.rowCount() == 5
+    assert "Folgas semanais" in vista.tabela.item(1, 1).text()
+    vista.campo_ano.setValue(2027)
+    vista.campo_mes.setCurrentIndex(0)
+    vista._validar()
+    assert vista.resultados.rowCount() == 0
+
+
+def test_dialogo_regra(qapp, contexto, regras_exemplo):
+    regra = contexto.regras.listar()[0]
+    dialogo = RegraDialog(regra)
+    assert dialogo.campo_nome.text() == regra.nome
+    dialogo.campo_parametros.setPlainText("{ invalido")
+    dialogo._aceitar()
+    assert dialogo.result() != QDialog.Accepted
+    dialogo.campo_parametros.setPlainText('{"grupo": "balanca", "minimo": 3}')
+    dialogo._aceitar()
+    assert dialogo.result() == QDialog.Accepted
+    assert dialogo.dados()["parametros"]["minimo"] == 3
+
+
+def test_dados_view(qapp, contexto, equipe):
+    mensagens = []
+    vista = DadosView(contexto, ao_notificar=mensagens.append)
+    assert "Funcionários ativos: 6" in vista.rotulo_funcionarios.text()
+    vista._exportar_dados()
+    assert "funcionarios.json" in contexto.transfer.disponiveis()
+    assert any("exportado" in texto for texto in mensagens)

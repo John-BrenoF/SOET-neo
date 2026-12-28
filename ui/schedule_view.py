@@ -7,7 +7,6 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QActionGroup, QColor, QFont
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QComboBox,
     QFileDialog,
     QGridLayout,
     QHBoxLayout,
@@ -23,7 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.excel_exporter import ExportadorExcel
-from core.models import DIAS_SIGLAS, MESES_NOMES, SIGLAS_MODELO
+from core.models import DIAS_SIGLAS, MESES_NOMES, PADRAO_DATA_FIM, SIGLAS_MODELO
 from ui.dialogs import DiaDialog, GerarEscalaDialog
 from ui.icons import aplicar_icone
 from ui.theme import PALETA
@@ -36,9 +35,8 @@ class AgendaView(QWidget):
     def __init__(self, contexto, parent=None):
         super().__init__(parent)
         self.contexto = contexto
-        hoje = date.today()
-        self.ano = hoje.year
-        self.mes = hoje.month
+        self.ano = self.builder.data_inicio.year
+        self.semana = self._limite_inicial()
         self.modo_ano = False
         self._funcionarios_visiveis = []
         self._construir()
@@ -46,6 +44,12 @@ class AgendaView(QWidget):
     @property
     def builder(self):
         return self.contexto.builder
+
+    def _limite_inicial(self):
+        return self.builder.segunda_da_semana(self.builder.data_inicio)
+
+    def _limite_final(self):
+        return self.builder.segunda_da_semana(PADRAO_DATA_FIM)
 
     def _construir(self):
         raiz = QVBoxLayout(self)
@@ -55,23 +59,6 @@ class AgendaView(QWidget):
         topo = QHBoxLayout()
         topo.setSpacing(8)
         topo.addWidget(rotulo("Escala", "titulo"))
-        self.rotulo_edicao = rotulo("", "muted")
-        topo.addWidget(self.rotulo_edicao)
-        topo.addStretch(1)
-
-        self.campo_ano = QSpinBox()
-        self.campo_ano.setRange(2000, 2100)
-        self.campo_ano.setValue(self.ano)
-        self.campo_ano.valueChanged.connect(self._ano_alterado)
-        topo.addWidget(self.campo_ano)
-
-        self.campo_mes = QComboBox()
-        for indice, nome in enumerate(MESES_NOMES, start=1):
-            self.campo_mes.addItem(nome, indice)
-        self.campo_mes.setCurrentIndex(self.mes - 1)
-        self.campo_mes.currentIndexChanged.connect(self._mes_alterado)
-        topo.addWidget(self.campo_mes)
-
         topo.addStretch(1)
 
         self.botao_modelos = botao("Modelo da semana", "ghost")
@@ -95,13 +82,42 @@ class AgendaView(QWidget):
 
         raiz.addLayout(topo)
 
+        navegacao = QHBoxLayout()
+        navegacao.setSpacing(8)
+
+        self.botao_sem_ant = botao("◀", "ghost")
+        self.botao_sem_ant.setFixedWidth(40)
+        self.botao_sem_ant.clicked.connect(self._semana_anterior)
+        navegacao.addWidget(self.botao_sem_ant)
+
+        self.rotulo_semana = rotulo("", "secao")
+        navegacao.addWidget(self.rotulo_semana)
+
+        self.botao_sem_prox = botao("▶", "ghost")
+        self.botao_sem_prox.setFixedWidth(40)
+        self.botao_sem_prox.clicked.connect(self._semana_proxima)
+        navegacao.addWidget(self.botao_sem_prox)
+
+        self.campo_ano = QSpinBox()
+        self.campo_ano.setRange(self.builder.data_inicio.year, PADRAO_DATA_FIM.year)
+        self.campo_ano.setValue(self.ano)
+        self.campo_ano.valueChanged.connect(self._ano_alterado)
+        navegacao.addWidget(self.campo_ano)
+
+        navegacao.addStretch(1)
+
+        self.rotulo_edicao = rotulo("", "muted")
+        navegacao.addWidget(self.rotulo_edicao)
+
+        raiz.addLayout(navegacao)
+
         self.paginas = QStackedWidget()
         raiz.addWidget(self.paginas, 1)
-        self.paginas.addWidget(self._construir_mes())
+        self.paginas.addWidget(self._construir_semana())
         self.paginas.addWidget(self._construir_ano())
         self.atualizar()
 
-    def _construir_mes(self):
+    def _construir_semana(self):
         pagina = QWidget()
         layout = QVBoxLayout(pagina)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -137,10 +153,27 @@ class AgendaView(QWidget):
         return pagina
 
     def atualizar(self):
+        self.semana = min(
+            max(self.semana, self._limite_inicial()), self._limite_final()
+        )
+        if not self.modo_ano and self.ano != self.semana.year:
+            self.ano = self.semana.year
+            self.campo_ano.blockSignals(True)
+            self.campo_ano.setValue(self.ano)
+            self.campo_ano.blockSignals(False)
         self.rotulo_edicao.setText(
             f"Edição liberada a partir de "
             f"{self.builder.data_inicio.strftime('%d/%m/%Y')}"
         )
+        dias = self._dias_visiveis()
+        if dias:
+            fim_semana = min(self.semana + timedelta(days=6), PADRAO_DATA_FIM)
+            self.rotulo_semana.setText(
+                f"Semana de {dias[0].strftime('%d/%m/%Y')} a "
+                f"{fim_semana.strftime('%d/%m/%Y')}"
+            )
+        self.botao_sem_ant.setEnabled(self.semana > self._limite_inicial())
+        self.botao_sem_prox.setEnabled(self.semana < self._limite_final())
         self._atualizar_tabela()
         self._atualizar_ano()
 
@@ -154,18 +187,38 @@ class AgendaView(QWidget):
             elif item.layout() is not None:
                 self._limpar_layout(item.layout())
 
-    def _periodo_mes(self):
-        inicio = date(self.ano, self.mes, 1)
-        fim = date(self.ano, self.mes, monthrange(self.ano, self.mes)[1])
-        return inicio, fim
+    def _dias_visiveis(self):
+        inicio = max(self.semana, self.builder.data_inicio)
+        fim = min(self.semana + timedelta(days=6), PADRAO_DATA_FIM)
+        if inicio > fim:
+            return []
+        return [inicio + timedelta(days=n) for n in range((fim - inicio).days + 1)]
+
+    def _semana_anterior(self):
+        if self.modo_ano:
+            self.botao_ano.setChecked(False)
+        self.semana = max(self.semana - timedelta(days=7), self._limite_inicial())
+        self.atualizar()
+
+    def _semana_proxima(self):
+        if self.modo_ano:
+            self.botao_ano.setChecked(False)
+        self.semana = min(self.semana + timedelta(days=7), self._limite_final())
+        self.atualizar()
 
     def _periodo_visivel(self):
         if self.modo_ano:
             return date(self.ano, 1, 1), date(self.ano, 12, 31)
-        return self._periodo_mes()
+        dias = self._dias_visiveis()
+        if not dias:
+            return self.builder.data_inicio, self.builder.data_inicio
+        return dias[0], dias[-1]
 
     def _semanas_visiveis(self):
-        inicio, fim = self._periodo_mes()
+        inicio = date(self.semana.year, self.semana.month, 1)
+        fim = date(
+            self.semana.year, self.semana.month, monthrange(self.semana.year, self.semana.month)[1]
+        )
         return self.builder.semanas_do_intervalo(inicio, fim)
 
     def _abrir_menu_modelos(self):
@@ -222,9 +275,8 @@ class AgendaView(QWidget):
     def _atualizar_tabela(self):
         funcionarios = self.contexto.funcionarios.ativos()
         self._funcionarios_visiveis = funcionarios
-        inicio, fim = self._periodo_mes()
-        inicio = max(inicio, self.builder.data_inicio)
-        if inicio > fim:
+        dias = self._dias_visiveis()
+        if not dias:
             self.tabela.hide()
             self.aviso_periodo.setText(
                 f"A escala começa em {self.builder.data_inicio.strftime('%d/%m/%Y')}"
@@ -233,17 +285,12 @@ class AgendaView(QWidget):
             return
         self.aviso_periodo.hide()
         self.tabela.show()
-        dias = []
-        atual = inicio
-        while atual <= fim:
-            dias.append(atual)
-            atual += timedelta(days=1)
         tabela = self.tabela
         tabela.clear()
         tabela.setRowCount(len(funcionarios))
         tabela.setColumnCount(len(dias))
         tabela.setHorizontalHeaderLabels(
-            [f"{dia.day}\n{DIAS_SIGLAS[dia.weekday()]}" for dia in dias]
+            [f"{dia.day:02d}/{dia.month:02d}\n{DIAS_SIGLAS[dia.weekday()]}" for dia in dias]
         )
         tabela.setVerticalHeaderLabels([funcionario.nome for funcionario in funcionarios])
         fonte_trabalho = QFont()
@@ -313,9 +360,10 @@ class AgendaView(QWidget):
         return quadro
 
     def _abrir_mes(self, mes):
-        self.mes = mes
-        self.campo_mes.setCurrentIndex(mes - 1)
+        alvo = self.builder.segunda_da_semana(date(self.ano, mes, 1))
+        self.semana = min(max(alvo, self._limite_inicial()), self._limite_final())
         self.botao_ano.setChecked(False)
+        self.atualizar()
 
     def _estilo_dia(self, data):
         base = (
@@ -349,10 +397,9 @@ class AgendaView(QWidget):
 
     def _ano_alterado(self, valor):
         self.ano = int(valor)
-        self.atualizar()
-
-    def _mes_alterado(self, indice):
-        self.mes = int(self.campo_mes.itemData(indice))
+        if not self.modo_ano:
+            alvo = self.builder.segunda_da_semana(date(self.ano, 1, 1))
+            self.semana = min(max(alvo, self._limite_inicial()), self._limite_final())
         self.atualizar()
 
     def _alternar_modo(self, ativado):
@@ -448,7 +495,7 @@ class AgendaView(QWidget):
         if self.modo_ano:
             nome_padrao = f"escala-{self.ano}.xlsx"
         else:
-            nome_padrao = f"escala-{self.ano}-{self.mes:02d}.xlsx"
+            nome_padrao = f"escala-semana-{inicio.strftime('%d-%m-%Y')}.xlsx"
         caminho, _ = QFileDialog.getSaveFileName(
             self,
             "Exportar escala",

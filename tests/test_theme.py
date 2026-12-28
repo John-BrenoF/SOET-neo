@@ -38,7 +38,7 @@ def test_tema_claro(qapp):
     try:
         assert PALETA["FUNDO"] == "#ffffff"
         assert PALETA["TEXTO"] == "#0a0a0a"
-        assert PALETA["REALCE"] == "#2563eb"
+        assert PALETA["REALCE"] == "#44685a"
         assert PALETA["ICONE"] == "#18181b"
         assert qapp.styleSheet()
         assert "background: #ffffff" in qapp.styleSheet()

@@ -28,11 +28,17 @@ class SobreView(QWidget):
         layout.setSpacing(10)
 
         logo = QLabel()
+        logo.setObjectName("logoApp")
         logo.setAlignment(Qt.AlignCenter)
         pixmap = QPixmap(str(caminho_icone()))
         if not pixmap.isNull():
             logo.setPixmap(pixmap.scaledToHeight(96, Qt.SmoothTransformation))
-        layout.addWidget(logo)
+        faixa_logo = QHBoxLayout()
+        faixa_logo.setContentsMargins(0, 0, 0, 0)
+        faixa_logo.addStretch(1)
+        faixa_logo.addWidget(logo)
+        faixa_logo.addStretch(1)
+        layout.addLayout(faixa_logo)
 
         marca = QLabel(NOME_APP)
         marca.setObjectName("marca")

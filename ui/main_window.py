@@ -61,6 +61,7 @@ class MainWindow(QMainWindow):
         topo_marca = QHBoxLayout()
         topo_marca.setSpacing(8)
         logo = QLabel()
+        logo.setObjectName("logoApp")
         pixmap = QPixmap(str(caminho_icone()))
         if not pixmap.isNull():
             logo.setPixmap(pixmap.scaledToHeight(30, Qt.SmoothTransformation))

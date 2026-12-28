@@ -14,11 +14,7 @@ from ui.settings_view import ConfiguracoesView
 
 
 def criar_agenda(contexto, qapp):
-    vista = AgendaView(contexto)
-    vista.campo_ano.setValue(2026)
-    vista.campo_mes.setCurrentIndex(11)
-    vista.atualizar()
-    return vista
+    return AgendaView(contexto)
 
 
 def test_janela_principal(qapp, contexto):
@@ -29,6 +25,8 @@ def test_janela_principal(qapp, contexto):
     assert len(janela.botoes_nav) == 7
     assert [botao.text() for botao in janela.botoes_nav][3] == "Regras"
     assert all(not botao.icon().isNull() for botao in janela.botoes_nav)
+    assert janela.findChild(QLabel, "logoApp") is not None
+    assert janela.findChild(QLabel, "marca") is not None
     janela.trocar_pagina(5)
     assert janela.paginas.currentIndex() == 5
     assert janela.botoes_nav[5].isChecked()
@@ -38,12 +36,16 @@ def test_janela_principal(qapp, contexto):
     janela.close()
 
 
-def test_agenda_grade_mensal(qapp, contexto, equipe):
+def test_agenda_grade_semanal(qapp, contexto, equipe):
     vista = criar_agenda(contexto, qapp)
     assert vista.tabela.rowCount() == 6
-    assert vista.tabela.columnCount() == 18
+    assert vista.tabela.columnCount() == 7
     assert vista.tabela.verticalHeaderItem(0).text() == "Rodrigo"
-    assert vista.tabela.horizontalHeaderItem(0).text() == "14\nSeg"
+    assert vista.tabela.horizontalHeaderItem(0).text() == "14/12\nSeg"
+    assert vista.tabela.horizontalHeaderItem(6).text() == "20/12\nDom"
+    assert "Semana de 14/12/2026" in vista.rotulo_semana.text()
+    assert not vista.botao_sem_ant.isEnabled()
+    assert vista.botao_sem_prox.isEnabled()
     assert not vista.tabela.isHidden()
     menu = vista._menu_modelos()
     assert len(menu.actions()) == 5
@@ -69,12 +71,46 @@ def test_agenda_clique_altera_funcionario(qapp, contexto, equipe):
 
 def test_agenda_bloqueia_periodo_anterior(qapp, contexto, equipe):
     vista = criar_agenda(contexto, qapp)
-    assert vista.tabela.columnCount() == 18
-    vista.campo_mes.setCurrentIndex(10)
-    vista.atualizar()
-    assert vista.tabela.isHidden()
-    assert "14/12/2026" in vista.aviso_periodo.text()
+    assert vista.tabela.columnCount() == 7
+    assert vista.semana == date(2026, 12, 14)
+    vista.botao_sem_ant.click()
+    assert vista.semana == date(2026, 12, 14)
+    assert not vista.tabela.isHidden()
     assert contexto.escala.obter_dia(date(2026, 12, 1)) is None
+
+
+def test_agenda_navega_semanas(qapp, contexto, equipe):
+    vista = criar_agenda(contexto, qapp)
+    vista._semana_proxima()
+    assert vista.semana == date(2026, 12, 21)
+    assert "21/12/2026" in vista.rotulo_semana.text()
+    assert vista.tabela.horizontalHeaderItem(0).text() == "21/12\nSeg"
+    assert vista.botao_sem_ant.isEnabled()
+    vista._semana_anterior()
+    assert vista.semana == date(2026, 12, 14)
+    vista.semana = date(2030, 12, 23)
+    vista.atualizar()
+    vista._semana_proxima()
+    assert vista.semana == date(2030, 12, 30)
+    assert not vista.botao_sem_prox.isEnabled()
+    assert "31/12/2030" in vista.rotulo_semana.text()
+    assert vista.tabela.columnCount() == 2
+    vista.semana = date(2026, 12, 21)
+    vista.atualizar()
+    vista._semana_anterior()
+    assert vista.semana == date(2026, 12, 14)
+    assert not vista.botao_sem_ant.isEnabled()
+
+
+def test_agenda_comeca_na_data_configurada(qapp, contexto):
+    dados = contexto.config.ler()
+    dados["data_inicio"] = "2026-12-17"
+    contexto.config.salvar(dados)
+    vista = AgendaView(contexto)
+    assert vista.semana == date(2026, 12, 14)
+    assert vista.tabela.columnCount() == 4
+    assert vista.tabela.horizontalHeaderItem(0).text() == "17/12\nQui"
+    assert vista.tabela.horizontalHeaderItem(3).text() == "20/12\nDom"
 
 
 def test_configuracoes_tema(qapp, contexto):
@@ -99,6 +135,8 @@ def test_sobre_minimalista(qapp, contexto):
     ]
     assert quadros == []
     assert vista.findChildren(QWidget, "card") == []
+    assert vista.findChild(QLabel, "logoApp") is not None
+    assert vista.findChild(QLabel, "marca") is not None
     textos = [rotulo.text() for rotulo in vista.findChildren(QLabel)]
     assert any("LUME-MIT" in texto for texto in textos)
     assert any("John Breno F" in texto for texto in textos)

@@ -30,6 +30,7 @@ SEXOS = ("M", "F")
 SITUACAO_TRABALHO = "T"
 SITUACAO_FOLGA = "F"
 PADRAO_DATA_INICIO = date(2026, 12, 14)
+PADRAO_DATA_FIM = date(2030, 12, 31)
 
 TIPOS_REGRA = (
     "folga_semanal",

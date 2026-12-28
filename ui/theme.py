@@ -13,9 +13,9 @@ PALETA_ESCURA = {
     "SELECIONADO": "#2b2b31",
     "HOVER": "rgba(255, 255, 255, 0.05)",
     "PRESSIONADO": "rgba(255, 255, 255, 0.11)",
-    "REALCE": "#4cc2ff",
-    "REALCE_HOVER": "#66ccff",
-    "REALCE_TEXTO": "#041824",
+    "REALCE": "#6f9b84",
+    "REALCE_HOVER": "#84b39a",
+    "REALCE_TEXTO": "#0a1610",
     "TRABALHO": "#152a20",
     "TRABALHO_TEXTO": "#5ce09b",
     "FOLGA": "#2a2113",
@@ -37,11 +37,11 @@ PALETA_CLARA = {
     "SUAVE": "#52525b",
     "BORDA": "#d4d4d8",
     "BORDA_SUTIL": "#e4e4e7",
-    "SELECIONADO": "#e8eefc",
+    "SELECIONADO": "#e4eee9",
     "HOVER": "rgba(0, 0, 0, 0.05)",
     "PRESSIONADO": "rgba(0, 0, 0, 0.10)",
-    "REALCE": "#2563eb",
-    "REALCE_HOVER": "#1d4ed8",
+    "REALCE": "#44685a",
+    "REALCE_HOVER": "#3a594d",
     "REALCE_TEXTO": "#ffffff",
     "TRABALHO": "#dcfce7",
     "TRABALHO_TEXTO": "#15803d",
@@ -69,6 +69,7 @@ QFrame#sep { background: @BORDA_SUTIL@; max-height: 1px; border: none; }
 QLabel { background: transparent; color: @TEXTO@; }
 QLabel#titulo { font-size: 17px; font-weight: 600; }
 QLabel#marca { font-size: 16px; font-weight: 700; letter-spacing: 1.4px; color: @REALCE@; }
+QLabel#logoApp { border: 2px solid #000000; border-radius: 6px; padding: 3px; }
 QLabel#secao { font-size: 13px; font-weight: 600; }
 QLabel#muted { color: @SUAVE@; font-size: 12px; }
 QLabel#textoSobre { color: @SUAVE@; font-size: 13px; }

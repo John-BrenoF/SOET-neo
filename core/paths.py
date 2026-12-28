@@ -59,6 +59,10 @@ def diretorio_transferencia():
     return Path.home() / "data_configs_model"
 
 
+def caminho_icone():
+    return diretorio_base() / "assets" / "logo.png"
+
+
 def preparar_diretorios():
     diretorio_dados().mkdir(parents=True, exist_ok=True)
     diretorio_transferencia().mkdir(parents=True, exist_ok=True)

@@ -1,6 +1,6 @@
 pkgname=soet-neo
 pkgver=1.0.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Sistema de organização de escala de trabalho"
 arch=('any')
 url="https://github.com/John-BrenoF/soet-neo"
@@ -25,5 +25,7 @@ package() {
     chmod 755 "$pkgdir/usr/bin/soet"
     install -d "$pkgdir/usr/share/applications"
     printf '[Desktop Entry]\nType=Application\nName=SOET\nGenericName=Escala de trabalho\nExec=soet\nIcon=soet-neo\nTerminal=false\nCategories=Office;\n' > "$pkgdir/usr/share/applications/soet-neo.desktop"
-    install -Dm644 assets/icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/soet-neo.svg"
+    for tamanho in 16 24 32 48 64 128 256; do
+        install -Dm644 "assets/icons/${tamanho}x${tamanho}/soet-neo.png" "$pkgdir/usr/share/icons/hicolor/${tamanho}x${tamanho}/apps/soet-neo.png"
+    done
 }

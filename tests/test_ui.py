@@ -1,7 +1,6 @@
 from datetime import date
 
-import pytest
-from PySide6.QtWidgets import QApplication, QCheckBox, QDialog
+from PySide6.QtWidgets import QCheckBox, QDialog
 
 from ui.data_view import DadosView
 from ui.employees_view import FuncionarioDialog, FuncionariosView
@@ -9,11 +8,6 @@ from ui.main_window import MainWindow
 from ui.models_view import ModelosView
 from ui.rules_view import RegraDialog, RestricoesView
 from ui.schedule_view import AgendaView
-
-
-@pytest.fixture(scope="session")
-def qapp():
-    return QApplication.instance() or QApplication([])
 
 
 def criar_agenda(contexto, qapp):

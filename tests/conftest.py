@@ -16,6 +16,13 @@ def contexto(tmp_path):
     return AppContext(tmp_path / "data", tmp_path / "data_configs_model")
 
 
+@pytest.fixture(scope="session")
+def qapp():
+    from PySide6.QtWidgets import QApplication
+
+    return QApplication.instance() or QApplication([])
+
+
 @pytest.fixture
 def equipe(contexto):
     equipe = {

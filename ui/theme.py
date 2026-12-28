@@ -1,0 +1,122 @@
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import QApplication
+
+PALETA = {
+    "FUNDO": "#161618",
+    "SUPERFICIE": "#1b1b1e",
+    "CONTROLE": "#232327",
+    "POPUP": "#202024",
+    "TEXTO": "#f4f4f5",
+    "SUAVE": "#a1a1aa",
+    "BORDA": "#303035",
+    "BORDA_SUTIL": "#26262b",
+    "SELECIONADO": "#2b2b31",
+    "HOVER": "rgba(255, 255, 255, 0.05)",
+    "PRESSIONADO": "rgba(255, 255, 255, 0.11)",
+    "REALCE": "#4cc2ff",
+    "REALCE_HOVER": "#66ccff",
+    "REALCE_TEXTO": "#041824",
+    "TRABALHO": "#152a20",
+    "TRABALHO_TEXTO": "#5ce09b",
+    "FOLGA": "#2a2113",
+    "FOLGA_TEXTO": "#fbbf24",
+    "ERRO": "#f87171",
+}
+
+ESTILO = """
+QMainWindow { background: @FUNDO@; color: @TEXTO@; }
+QWidget { background: @FUNDO@; color: @TEXTO@; font-family: "Segoe UI Variable", "Segoe UI", "Inter", "Noto Sans", "DejaVu Sans", sans-serif; font-size: 13px; }
+QScrollArea { background: transparent; border: none; }
+QScrollArea > QWidget > QWidget { background: transparent; }
+QFrame#sidebar { background: @SUPERFICIE@; border-right: 1px solid @BORDA@; }
+QFrame#card { background: @SUPERFICIE@; border: 1px solid @BORDA@; border-radius: 6px; }
+QFrame#sep { background: @BORDA_SUTIL@; max-height: 1px; border: none; }
+QLabel { background: transparent; color: @TEXTO@; }
+QLabel#titulo { font-size: 17px; font-weight: 600; }
+QLabel#marca { font-size: 16px; font-weight: 700; letter-spacing: 1.4px; color: @REALCE@; }
+QLabel#secao { font-size: 13px; font-weight: 600; }
+QLabel#muted { color: @SUAVE@; font-size: 12px; }
+QLabel#celulaData { font-size: 11px; font-weight: 600; color: @TEXTO@; }
+QLabel#celulaDia { font-size: 10px; color: @SUAVE@; }
+
+QPushButton { background: @CONTROLE@; color: @TEXTO@; border: 1px solid @BORDA@; border-radius: 4px; padding: 0px 12px; min-height: 30px; font-weight: 500; }
+QPushButton:hover { background: @HOVER@; border-color: @SUAVE@; }
+QPushButton:pressed { background: @PRESSIONADO@; }
+QPushButton:focus { border-color: @REALCE@; outline: none; }
+QPushButton:disabled { color: @SUAVE@; border-color: @BORDA_SUTIL@; background: @SUPERFICIE@; }
+
+QPushButton#primario { background: @REALCE@; color: @REALCE_TEXTO@; border: 1px solid @REALCE@; font-weight: 600; }
+QPushButton#primario:hover { background: @REALCE_HOVER@; border-color: @REALCE_HOVER@; }
+QPushButton#primario:disabled { background: @CONTROLE@; color: @SUAVE@; border-color: @BORDA_SUTIL@; }
+
+QPushButton#ghost { background: transparent; border: 1px solid @BORDA@; }
+QPushButton#ghost:hover { background: @HOVER@; border-color: @SUAVE@; }
+
+QPushButton#subtle { background: transparent; color: @SUAVE@; border: 1px solid transparent; min-height: 28px; padding: 0px 8px; }
+QPushButton#subtle:hover { background: @HOVER@; color: @TEXTO@; border-color: @BORDA@; }
+
+QPushButton#perigo { background: transparent; color: @ERRO@; border: 1px solid @BORDA@; }
+QPushButton#perigo:hover { background: rgba(248, 113, 113, 0.12); border-color: @ERRO@; }
+
+QPushButton#nav { background: transparent; border: none; border-radius: 4px; text-align: left; padding: 8px 14px; min-height: 34px; color: @SUAVE@; font-weight: 500; }
+QPushButton#nav:hover { background: @HOVER@; color: @TEXTO@; }
+QPushButton#nav:checked { background: @SELECIONADO@; color: @TEXTO@; font-weight: 600; }
+
+QPushButton::menu-indicator { image: none; width: 0px; }
+
+QLineEdit, QComboBox, QSpinBox, QPlainTextEdit {
+    background: @CONTROLE@; color: @TEXTO@; border: 1px solid @BORDA@; border-radius: 4px;
+    padding: 5px 8px; min-height: 26px; selection-background-color: @REALCE@; selection-color: @REALCE_TEXTO@;
+}
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QPlainTextEdit:focus { border-color: @REALCE@; outline: none; }
+QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled { color: @SUAVE@; background: @SUPERFICIE@; }
+QComboBox::drop-down { border: none; width: 22px; }
+QComboBox QAbstractItemView { background: @POPUP@; color: @TEXTO@; border: 1px solid @BORDA@; selection-background-color: @SELECIONADO@; selection-color: @TEXTO@; }
+
+QCheckBox { background: transparent; spacing: 7px; }
+QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid @BORDA@; border-radius: 3px; background: @CONTROLE@; }
+QCheckBox::indicator:checked { background: @REALCE@; border-color: @REALCE@; image: none; }
+QCheckBox:disabled { color: @SUAVE@; }
+
+QTableWidget {
+    background: @SUPERFICIE@; alternate-background-color: @SUPERFICIE@;
+    border: 1px solid @BORDA@; border-radius: 4px; gridline-color: @BORDA_SUTIL@;
+    selection-background-color: @SELECIONADO@; selection-color: @TEXTO@;
+}
+QTableWidget::item { padding: 4px; }
+QHeaderView::section {
+    background: @CONTROLE@; color: @SUAVE@; border: none;
+    border-right: 1px solid @BORDA_SUTIL@; border-bottom: 1px solid @BORDA@;
+    padding: 6px 6px; font-weight: 600; font-size: 12px;
+}
+QTableCornerButton::section { background: @CONTROLE@; border: none; border-right: 1px solid @BORDA_SUTIL@; border-bottom: 1px solid @BORDA@; }
+
+QTabWidget::pane { background: transparent; border: none; }
+QTabBar::tab { background: transparent; color: @SUAVE@; border: none; border-bottom: 2px solid transparent; padding: 8px 16px; margin-right: 4px; font-weight: 500; }
+QTabBar::tab:hover { color: @TEXTO@; }
+QTabBar::tab:selected { color: @TEXTO@; border-bottom: 2px solid @REALCE@; font-weight: 600; }
+
+QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
+QScrollBar::handle:vertical { background: @BORDA@; border-radius: 4px; min-height: 24px; }
+QScrollBar::handle:vertical:hover { background: @SUAVE@; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px; }
+QScrollBar::handle:horizontal { background: @BORDA@; border-radius: 4px; min-width: 24px; }
+QScrollBar::add-line, QScrollBar::sub-line { height: 0px; width: 0px; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+
+QToolTip { background: @POPUP@; color: @TEXTO@; border: 1px solid @BORDA@; padding: 4px 6px; }
+QStatusBar { background: @SUPERFICIE@; color: @SUAVE@; border-top: 1px solid @BORDA_SUTIL@; }
+QMessageBox { background: @POPUP@; }
+QDialog { background: @FUNDO@; }
+QSpinBox::up-button, QSpinBox::down-button { width: 16px; background: transparent; border: none; }
+"""
+
+
+def aplicar_tema(app):
+    if not isinstance(app, QApplication):
+        return
+    estilo = ESTILO
+    for chave, valor in PALETA.items():
+        estilo = estilo.replace(f"@{chave}@", valor)
+    app.setFont(QFont("Segoe UI", 10))
+    app.setStyleSheet(estilo)

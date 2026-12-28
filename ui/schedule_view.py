@@ -7,11 +7,13 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QActionGroup, QColor, QFont
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QAbstractScrollArea,
     QFileDialog,
     QGridLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLineEdit,
     QMenu,
     QSpinBox,
     QStackedWidget,
@@ -104,12 +106,40 @@ class AgendaView(QWidget):
         self.campo_ano.valueChanged.connect(self._ano_alterado)
         navegacao.addWidget(self.campo_ano)
 
+        self.campo_busca = QLineEdit()
+        self.campo_busca.setPlaceholderText("Buscar funcionário...")
+        self.campo_busca.setClearButtonEnabled(True)
+        self.campo_busca.textChanged.connect(self._buscar)
+        navegacao.addWidget(self.campo_busca)
+
         navegacao.addStretch(1)
 
         self.rotulo_edicao = rotulo("", "muted")
         navegacao.addWidget(self.rotulo_edicao)
 
         raiz.addLayout(navegacao)
+
+        self.quadro_busca = cartao()
+        layout_busca = QVBoxLayout(self.quadro_busca)
+        layout_busca.setContentsMargins(12, 10, 12, 12)
+        layout_busca.setSpacing(6)
+        self.rotulo_busca = rotulo("", "muted")
+        layout_busca.addWidget(self.rotulo_busca)
+        self.tabela_busca = QTableWidget(0, 3)
+        self.tabela_busca.setHorizontalHeaderLabels(["Funcionário", "Trabalha", "Folga"])
+        self.tabela_busca.verticalHeader().setVisible(False)
+        self.tabela_busca.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.tabela_busca.setSelectionMode(QAbstractItemView.NoSelection)
+        self.tabela_busca.setShowGrid(False)
+        self.tabela_busca.setSizeAdjustPolicy(QAbstractScrollArea.AdjustToContents)
+        self.tabela_busca.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        cabecalho_busca = self.tabela_busca.horizontalHeader()
+        cabecalho_busca.setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        cabecalho_busca.setSectionResizeMode(1, QHeaderView.Stretch)
+        cabecalho_busca.setSectionResizeMode(2, QHeaderView.Stretch)
+        layout_busca.addWidget(self.tabela_busca)
+        self.quadro_busca.hide()
+        raiz.addWidget(self.quadro_busca)
 
         self.paginas = QStackedWidget()
         raiz.addWidget(self.paginas, 1)
@@ -176,6 +206,7 @@ class AgendaView(QWidget):
         self.botao_sem_prox.setEnabled(self.semana < self._limite_final())
         self._atualizar_tabela()
         self._atualizar_ano()
+        self._buscar(self.campo_busca.text())
 
     def _limpar_layout(self, layout):
         while layout.count():
@@ -220,6 +251,51 @@ class AgendaView(QWidget):
             self.semana.year, self.semana.month, monthrange(self.semana.year, self.semana.month)[1]
         )
         return self.builder.semanas_do_intervalo(inicio, fim)
+
+    @staticmethod
+    def _datas_texto(dias, sem_escala):
+        if dias:
+            return ", ".join(dia.strftime("%d/%m") for dia in dias)
+        if sem_escala:
+            return "sem escala"
+        return "—"
+
+    def _buscar(self, texto):
+        consulta = texto.strip().casefold()
+        if not consulta:
+            self.quadro_busca.hide()
+            return
+        self.quadro_busca.show()
+        dias = self._dias_visiveis()
+        if dias:
+            self.rotulo_busca.setText(
+                f"\"{texto.strip()}\" · de {dias[0].strftime('%d/%m/%Y')} a "
+                f"{dias[-1].strftime('%d/%m/%Y')}"
+            )
+        funcionarios = [
+            funcionario
+            for funcionario in self.contexto.funcionarios.ativos()
+            if consulta in funcionario.nome.casefold()
+        ]
+        if not funcionarios:
+            self.rotulo_busca.setText(f"Nenhum funcionário para \"{texto.strip()}\"")
+        self.tabela_busca.setRowCount(len(funcionarios))
+        for linha, funcionario in enumerate(funcionarios):
+            trabalha = []
+            folga = []
+            sem_escala = []
+            for dia in dias:
+                situacao = self.builder.trabalhando(dia)
+                if situacao is None:
+                    sem_escala.append(dia)
+                elif funcionario.id in situacao:
+                    trabalha.append(dia)
+                else:
+                    folga.append(dia)
+            self.tabela_busca.setItem(linha, 0, QTableWidgetItem(funcionario.nome))
+            self.tabela_busca.setItem(linha, 1, QTableWidgetItem(self._datas_texto(trabalha, sem_escala)))
+            self.tabela_busca.setItem(linha, 2, QTableWidgetItem(self._datas_texto(folga, sem_escala)))
+        self.tabela_busca.resizeRowsToContents()
 
     def _abrir_menu_modelos(self):
         menu = self._menu_modelos()

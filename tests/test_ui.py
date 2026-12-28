@@ -113,6 +113,27 @@ def test_agenda_comeca_na_data_configurada(qapp, contexto):
     assert vista.tabela.horizontalHeaderItem(3).text() == "20/12\nDom"
 
 
+def test_busca_funcionario(qapp, contexto, equipe):
+    contexto.modelos.definir_dia("a", 0, [equipe["ana"]])
+    contexto.builder.gerar_intervalo(date(2026, 12, 14), date(2026, 12, 20), ["a"])
+    vista = criar_agenda(contexto, qapp)
+    assert vista.quadro_busca.isHidden()
+    vista.campo_busca.setText("an")
+    assert not vista.quadro_busca.isHidden()
+    assert vista.tabela_busca.rowCount() == 1
+    assert vista.tabela_busca.item(0, 0).text() == "Ana"
+    assert "14/12" in vista.tabela_busca.item(0, 1).text()
+    assert "15/12" in vista.tabela_busca.item(0, 2).text()
+    assert "de 14/12/2026" in vista.rotulo_busca.text()
+    vista._semana_proxima()
+    assert "21/12" in vista.rotulo_busca.text()
+    vista.campo_busca.setText("")
+    assert vista.quadro_busca.isHidden()
+    vista.campo_busca.setText("xyz")
+    assert vista.tabela_busca.rowCount() == 0
+    assert "Nenhum" in vista.rotulo_busca.text()
+
+
 def test_configuracoes_tema(qapp, contexto):
     mensagens = []
     vista = ConfiguracoesView(contexto, ao_notificar=mensagens.append)

@@ -1,66 +1,68 @@
-import platform
-
 from PySide6 import __version__ as VERSAO_PYSIDE
 from PySide6.QtCore import Qt, qVersion
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from core.paths import NOME_APP, VERSAO_APP, caminho_icone
-from ui.widgets import cartao, rotulo
+
+TEXTO_SOBRE = (
+    "SOET (Sistema de Organização de Escala de Trabalho) é um sistema que "
+    "organiza, gerencia e gera escalas de trabalho para o novo modelo de escala "
+    "que foi iniciado no dia 16/12/2026 (PEC do fim da escala 6X1).\n\n"
+    "O app está sob a licença LUME-MIT.\n\n"
+    "O sistema foi criado e desenvolvido pelo desenvolvedor John Breno F "
+    "(https://github.com/John-BrenoF) e é mantido por John Breno F pela "
+    "organização Tasmasoft.\n\n"
+    "Atualmente o código segue fechado e segue as regras da licença LUME-MIT "
+    "(28/12/2026) e seguirá fechado até o dia 12/01/2027 por questões de "
+    "privacidade e estudos de como o SOET pode se expandir para mais usuários."
+)
 
 
 class SobreView(QWidget):
     def __init__(self, contexto, parent=None):
         super().__init__(parent)
         self.contexto = contexto
-        externo = QHBoxLayout(self)
-        externo.setContentsMargins(16, 14, 16, 14)
-        interna = QVBoxLayout()
-        interna.setSpacing(8)
-        externo.addStretch(1)
-        externo.addLayout(interna, 2)
-        externo.addStretch(1)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(10)
 
         logo = QLabel()
         logo.setAlignment(Qt.AlignCenter)
         pixmap = QPixmap(str(caminho_icone()))
         if not pixmap.isNull():
-            logo.setPixmap(
-                pixmap.scaledToHeight(150, Qt.SmoothTransformation)
-            )
-        interna.addWidget(logo)
+            logo.setPixmap(pixmap.scaledToHeight(96, Qt.SmoothTransformation))
+        layout.addWidget(logo)
 
-        marca = rotulo(NOME_APP, "marca")
+        marca = QLabel(NOME_APP)
+        marca.setObjectName("marca")
         marca.setAlignment(Qt.AlignCenter)
-        interna.addWidget(marca)
+        layout.addWidget(marca)
 
-        descricao = rotulo("Sistema de Organização de Escala de Trabalho", "muted")
+        descricao = QLabel(
+            "Sistema de Organização de Escala de Trabalho"
+        )
+        descricao.setObjectName("muted")
         descricao.setAlignment(Qt.AlignCenter)
-        interna.addWidget(descricao)
+        layout.addWidget(descricao)
 
-        interna.addSpacing(10)
-        quadro = cartao()
-        detalhes = QVBoxLayout(quadro)
-        detalhes.setContentsMargins(14, 12, 14, 12)
-        detalhes.setSpacing(6)
-        detalhes.addWidget(rotulo("Aplicação", "secao"))
-        detalhes.addWidget(self._linha("Versão", VERSAO_APP))
-        detalhes.addWidget(self._linha("Python", platform.python_version()))
-        detalhes.addWidget(self._linha("PySide6", VERSAO_PYSIDE))
-        detalhes.addWidget(self._linha("Qt", qVersion()))
-        interna.addWidget(quadro)
-        interna.addStretch(1)
+        layout.addSpacing(16)
 
-    @staticmethod
-    def _linha(chave, valor):
-        linha = QHBoxLayout()
-        linha.setSpacing(8)
-        rotulo_chave = rotulo(chave, "muted")
-        rotulo_chave.setFixedWidth(90)
-        linha.addWidget(rotulo_chave)
-        rotulo_valor = rotulo(str(valor))
-        linha.addWidget(rotulo_valor)
-        linha.addStretch(1)
-        conteudo = QWidget()
-        conteudo.setLayout(linha)
-        return conteudo
+        texto = QLabel(TEXTO_SOBRE)
+        texto.setWordWrap(True)
+        texto.setAlignment(Qt.AlignCenter)
+        texto.setTextFormat(Qt.PlainText)
+        texto.setStyleSheet("color: #a1a1aa; font-size: 13px;")
+        texto.setMinimumWidth(520)
+        texto.setMaximumWidth(780)
+        texto.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)
+        layout.addWidget(texto)
+
+        layout.addSpacing(16)
+
+        versao = QLabel(f"v{VERSAO_APP} · Python 3 · PySide6 {VERSAO_PYSIDE} · Qt {qVersion()}")
+        versao.setObjectName("muted")
+        versao.setAlignment(Qt.AlignCenter)
+        layout.addWidget(versao)
+
+        layout.addStretch(1)

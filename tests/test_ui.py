@@ -1,7 +1,8 @@
 from datetime import date
 
-from PySide6.QtWidgets import QCheckBox, QDialog
+from PySide6.QtWidgets import QCheckBox, QDialog, QFrame, QLabel, QWidget
 
+from ui.about_view import SobreView
 from ui.data_view import DadosView
 from ui.employees_view import FuncionarioDialog, FuncionariosView
 from ui.main_window import MainWindow
@@ -21,13 +22,14 @@ def criar_agenda(contexto, qapp):
 def test_janela_principal(qapp, contexto):
     janela = MainWindow(contexto)
     assert "SOET" in janela.windowTitle()
+    assert not janela.windowIcon().isNull()
     assert janela.paginas.count() == 7
     assert len(janela.botoes_nav) == 7
     janela.trocar_pagina(5)
     assert janela.paginas.currentIndex() == 5
     assert janela.botoes_nav[5].isChecked()
     janela.trocar_pagina(6)
-    assert janela.sobre.isVisible() or janela.paginas.currentIndex() == 6
+    assert janela.paginas.currentIndex() == 6
     janela._atualizar_tudo()
     janela.close()
 
@@ -35,9 +37,10 @@ def test_janela_principal(qapp, contexto):
 def test_agenda_grade_mensal(qapp, contexto, equipe):
     vista = criar_agenda(contexto, qapp)
     assert vista.tabela.rowCount() == 6
-    assert vista.tabela.columnCount() == 31
+    assert vista.tabela.columnCount() == 18
     assert vista.tabela.verticalHeaderItem(0).text() == "Rodrigo"
-    assert vista.tabela.horizontalHeaderItem(13).text() == "14\nSeg"
+    assert vista.tabela.horizontalHeaderItem(0).text() == "14\nSeg"
+    assert not vista.tabela.isHidden()
     menu = vista._menu_modelos()
     assert len(menu.actions()) == 5
     assert "14/12 – 20/12" in menu.actions()[2].text()
@@ -47,23 +50,40 @@ def test_agenda_clique_altera_funcionario(qapp, contexto, equipe):
     vista = criar_agenda(contexto, qapp)
     mensagens = []
     vista.mensagem.connect(mensagens.append)
-    item = vista.tabela.item(0, 13)
+    item = vista.tabela.item(0, 0)
     vista._celula_clicada(item)
     assert contexto.escala.obter_dia(date(2026, 12, 14)) == {
         "trabalham": [equipe["rodrigo"]]
     }
     assert any("Rodrigo" in texto for texto in mensagens)
-    vista._celula_clicada(vista.tabela.item(0, 13))
+    vista._celula_clicada(vista.tabela.item(0, 0))
     assert contexto.escala.obter_dia(date(2026, 12, 14)) == {"trabalham": []}
 
 
 def test_agenda_bloqueia_periodo_anterior(qapp, contexto, equipe):
     vista = criar_agenda(contexto, qapp)
-    mensagens = []
-    vista.mensagem.connect(mensagens.append)
-    vista._celula_clicada(vista.tabela.item(0, 0))
+    assert vista.tabela.columnCount() == 18
+    vista.campo_mes.setCurrentIndex(10)
+    vista.atualizar()
+    assert vista.tabela.isHidden()
+    assert "14/12/2026" in vista.aviso_periodo.text()
     assert contexto.escala.obter_dia(date(2026, 12, 1)) is None
-    assert any("14/12/2026" in texto for texto in mensagens)
+
+
+def test_sobre_minimalista(qapp, contexto):
+    vista = SobreView(contexto)
+    quadros = [
+        filho
+        for filho in vista.findChildren(QWidget)
+        if isinstance(filho, QFrame) and not isinstance(filho, QLabel)
+    ]
+    assert quadros == []
+    assert vista.findChildren(QWidget, "card") == []
+    textos = [rotulo.text() for rotulo in vista.findChildren(QLabel)]
+    assert any("LUME-MIT" in texto for texto in textos)
+    assert any("John Breno F" in texto for texto in textos)
+    assert any("12/01/2027" in texto for texto in textos)
+    assert any("Tasmasoft" in texto for texto in textos)
 
 
 def test_agenda_visao_anual(qapp, contexto, equipe):

@@ -112,6 +112,11 @@ class AgendaView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
+        self.aviso_periodo = rotulo("", "muted")
+        self.aviso_periodo.setAlignment(Qt.AlignCenter)
+        self.aviso_periodo.hide()
+        layout.addWidget(self.aviso_periodo)
+
         self.tabela = QTableWidget()
         self.tabela.setAlternatingRowColors(False)
         self.tabela.setSelectionMode(QAbstractItemView.NoSelection)
@@ -218,6 +223,16 @@ class AgendaView(QWidget):
         funcionarios = self.contexto.funcionarios.ativos()
         self._funcionarios_visiveis = funcionarios
         inicio, fim = self._periodo_mes()
+        inicio = max(inicio, self.builder.data_inicio)
+        if inicio > fim:
+            self.tabela.hide()
+            self.aviso_periodo.setText(
+                f"A escala começa em {self.builder.data_inicio.strftime('%d/%m/%Y')}"
+            )
+            self.aviso_periodo.show()
+            return
+        self.aviso_periodo.hide()
+        self.tabela.show()
         dias = []
         atual = inicio
         while atual <= fim:

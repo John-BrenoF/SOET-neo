@@ -1,3 +1,5 @@
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
@@ -10,7 +12,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from core.paths import VERSAO_APP
+from core.paths import VERSAO_APP, caminho_icone
 from ui.about_view import SobreView
 from ui.data_view import DadosView
 from ui.employees_view import FuncionariosView
@@ -35,6 +37,9 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.contexto = contexto
         self.setWindowTitle("SOET - Escala de trabalho")
+        icone = caminho_icone()
+        if icone.exists():
+            self.setWindowIcon(QIcon(str(icone)))
         self.resize(1240, 800)
         self.setMinimumSize(980, 620)
 
@@ -50,9 +55,18 @@ class MainWindow(QMainWindow):
         lateral.setContentsMargins(14, 18, 14, 14)
         lateral.setSpacing(4)
 
+        topo_marca = QHBoxLayout()
+        topo_marca.setSpacing(8)
+        logo = QLabel()
+        pixmap = QPixmap(str(caminho_icone()))
+        if not pixmap.isNull():
+            logo.setPixmap(pixmap.scaledToHeight(30, Qt.SmoothTransformation))
+        topo_marca.addWidget(logo)
         marca = QLabel("SOET")
         marca.setObjectName("marca")
-        lateral.addWidget(marca)
+        topo_marca.addWidget(marca)
+        topo_marca.addStretch(1)
+        lateral.addLayout(topo_marca)
         subtitulo = QLabel("Escala de trabalho")
         subtitulo.setObjectName("muted")
         lateral.addWidget(subtitulo)

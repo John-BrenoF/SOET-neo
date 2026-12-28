@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+data_configs_model/
+*.xlsx
+*.spec
+dist/
+build/
+*.pkg.tar.*
+packaging/arch/*.tar.gz
+src/
+pkg/

@@ -155,6 +155,7 @@ class AgendaView(QWidget):
             item = layout.takeAt(0)
             widget = item.widget()
             if widget is not None:
+                widget.hide()
                 widget.deleteLater()
             elif item.layout() is not None:
                 self._limpar_layout(item.layout())

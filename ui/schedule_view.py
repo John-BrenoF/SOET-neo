@@ -4,7 +4,7 @@ from functools import partial
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtGui import QAction, QActionGroup, QColor, QFont
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QScrollArea,
+    QMenu,
     QSpinBox,
     QStackedWidget,
     QTableWidget,
@@ -62,6 +62,8 @@ class AgendaView(QWidget):
         topo = QHBoxLayout()
         topo.setSpacing(8)
         topo.addWidget(rotulo("Escala", "titulo"))
+        self.rotulo_edicao = rotulo("", "muted")
+        topo.addWidget(self.rotulo_edicao)
         topo.addStretch(1)
 
         self.campo_ano = QSpinBox()
@@ -78,6 +80,10 @@ class AgendaView(QWidget):
         topo.addWidget(self.campo_mes)
 
         topo.addStretch(1)
+
+        self.botao_modelos = botao("Modelo da semana", "ghost")
+        self.botao_modelos.clicked.connect(self._abrir_menu_modelos)
+        topo.addWidget(self.botao_modelos)
 
         self.botao_ano = botao("Visão anual", "ghost")
         self.botao_ano.setCheckable(True)
@@ -106,21 +112,6 @@ class AgendaView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
-        rotulo_semana = rotulo("Modelo de cada semana", "muted")
-        layout.addWidget(rotulo_semana)
-
-        self.chips = QWidget()
-        self.chips_layout = QHBoxLayout(self.chips)
-        self.chips_layout.setContentsMargins(0, 0, 0, 0)
-        self.chips_layout.setSpacing(8)
-        self.chips_layout.addStretch(1)
-        self.seletores_semana = {}
-        area_chips = QScrollArea()
-        area_chips.setWidgetResizable(True)
-        area_chips.setWidget(self.chips)
-        area_chips.setFixedHeight(64)
-        layout.addWidget(area_chips)
-
         self.tabela = QTableWidget()
         self.tabela.setAlternatingRowColors(False)
         self.tabela.setSelectionMode(QAbstractItemView.NoSelection)
@@ -146,7 +137,10 @@ class AgendaView(QWidget):
         return pagina
 
     def atualizar(self):
-        self._atualizar_chips()
+        self.rotulo_edicao.setText(
+            f"Edição liberada a partir de "
+            f"{self.builder.data_inicio.strftime('%d/%m/%Y')}"
+        )
         self._atualizar_tabela()
         self._atualizar_ano()
 
@@ -170,47 +164,52 @@ class AgendaView(QWidget):
             return date(self.ano, 1, 1), date(self.ano, 12, 31)
         return self._periodo_mes()
 
-    def _atualizar_chips(self):
-        while self.chips_layout.count() > 1:
-            item = self.chips_layout.takeAt(0)
-            if item.widget() is not None:
-                item.widget().deleteLater()
-        self.seletores_semana = {}
+    def _semanas_visiveis(self):
         inicio, fim = self._periodo_mes()
-        for segunda in self.builder.semanas_do_intervalo(inicio, fim):
-            chip = cartao()
-            conteudo = QHBoxLayout(chip)
-            conteudo.setContentsMargins(10, 6, 10, 6)
-            conteudo.setSpacing(8)
+        return self.builder.semanas_do_intervalo(inicio, fim)
+
+    def _abrir_menu_modelos(self):
+        menu = self._menu_modelos()
+        menu.exec(self.botao_modelos.mapToGlobal(self.botao_modelos.rect().bottomLeft()))
+
+    def _menu_modelos(self):
+        menu = QMenu(self)
+        for segunda in self._semanas_visiveis():
             fim_semana = segunda + timedelta(days=6)
             texto = (
                 f"Sem {segunda.isocalendar().week} · "
                 f"{segunda.strftime('%d/%m')} – {fim_semana.strftime('%d/%m')}"
             )
-            conteudo.addWidget(rotulo(texto, "muted"))
-            seletor = QComboBox()
-            seletor.addItem("livre", None)
-            for sigla in SIGLAS_MODELO:
-                seletor.addItem(sigla, sigla)
+            submenu = menu.addMenu(texto)
+            submenu.setEnabled(segunda >= self.builder.data_inicio)
             atual = self.contexto.escala.modelo_da_semana(segunda)
-            seletor.setCurrentIndex(0 if atual is None else SIGLAS_MODELO.index(atual) + 1)
-            seletor.setEnabled(segunda >= self.builder.data_inicio)
-            seletor.currentIndexChanged.connect(
-                partial(self._trocar_modelo, segunda, seletor)
-            )
-            conteudo.addWidget(seletor)
-            conteudo.addStretch(1)
-            self.seletores_semana[segunda] = seletor
-            self.chips_layout.insertWidget(self.chips_layout.count() - 1, chip)
+            grupo = QActionGroup(submenu)
+            grupo.setExclusive(True)
+            acoes = []
+            for sigla in SIGLAS_MODELO:
+                acao = QAction(f"Modelo {sigla}", submenu)
+                acao.setCheckable(True)
+                acao.setChecked(atual == sigla)
+                acao.triggered.connect(partial(self._trocar_modelo, segunda, sigla))
+                acoes.append(acao)
+            livre = QAction("Livre (manual)", submenu)
+            livre.setCheckable(True)
+            livre.setChecked(atual is None)
+            livre.triggered.connect(partial(self._trocar_modelo, segunda, None))
+            acoes.append(livre)
+            for acao in acoes:
+                grupo.addAction(acao)
+                submenu.addAction(acao)
+        return menu
 
-    def _trocar_modelo(self, segunda, seletor, indice):
+    def _trocar_modelo(self, segunda, sigla, _=False):
         try:
-            self.builder.definir_modelo_semana(segunda, seletor.currentData())
+            self.builder.definir_modelo_semana(segunda, sigla)
         except ValueError as erro:
             self.mensagem.emit(str(erro))
             return
-        modelo = seletor.currentData()
-        rotulo_texto = "livre" if modelo is None else f"modelo {modelo}"
+        rotulo_texto = "livre" if sigla is None else f"modelo {sigla}"
+        self.atualizar()
         self.mensagem.emit(
             f"Semana de {segunda.strftime('%d/%m/%Y')} usando {rotulo_texto}"
         )

@@ -21,11 +21,13 @@ def criar_agenda(contexto, qapp):
 def test_janela_principal(qapp, contexto):
     janela = MainWindow(contexto)
     assert "SOET" in janela.windowTitle()
-    assert janela.paginas.count() == 5
-    assert len(janela.botoes_nav) == 5
-    janela.trocar_pagina(3)
-    assert janela.paginas.currentIndex() == 3
-    assert janela.botoes_nav[3].isChecked()
+    assert janela.paginas.count() == 7
+    assert len(janela.botoes_nav) == 7
+    janela.trocar_pagina(5)
+    assert janela.paginas.currentIndex() == 5
+    assert janela.botoes_nav[5].isChecked()
+    janela.trocar_pagina(6)
+    assert janela.sobre.isVisible() or janela.paginas.currentIndex() == 6
     janela._atualizar_tudo()
     janela.close()
 
@@ -36,7 +38,9 @@ def test_agenda_grade_mensal(qapp, contexto, equipe):
     assert vista.tabela.columnCount() == 31
     assert vista.tabela.verticalHeaderItem(0).text() == "Rodrigo"
     assert vista.tabela.horizontalHeaderItem(13).text() == "14\nSeg"
-    assert vista.chips_layout.count() == 6
+    menu = vista._menu_modelos()
+    assert len(menu.actions()) == 5
+    assert "14/12 – 20/12" in menu.actions()[2].text()
 
 
 def test_agenda_clique_altera_funcionario(qapp, contexto, equipe):
@@ -75,8 +79,10 @@ def test_agenda_visao_anual(qapp, contexto, equipe):
 def test_agenda_modelo_da_semana(qapp, contexto, equipe):
     contexto.modelos.definir_dia("a", 0, [equipe["ana"]])
     vista = criar_agenda(contexto, qapp)
-    seletor = vista.seletores_semana[date(2026, 12, 14)]
-    seletor.setCurrentIndex(1)
+    menu = vista._menu_modelos()
+    submenu = next(acao.menu() for acao in menu.actions() if "14/12" in acao.text())
+    acao = next(a for a in submenu.actions() if a.text() == "Modelo a")
+    acao.trigger()
     assert contexto.escala.modelo_da_semana(date(2026, 12, 14)) == "a"
     assert vista.builder.resolver_dia(date(2026, 12, 14)) == [equipe["ana"]]
 

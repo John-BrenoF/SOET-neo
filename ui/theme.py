@@ -73,6 +73,26 @@ QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled { color: @SUAVE@; back
 QComboBox::drop-down { border: none; width: 22px; }
 QComboBox QAbstractItemView { background: @POPUP@; color: @TEXTO@; border: 1px solid @BORDA@; selection-background-color: @SELECIONADO@; selection-color: @TEXTO@; }
 
+QDateEdit, QCalendarWidget QAbstractItemView {
+    background: @CONTROLE@; color: @TEXTO@; border: 1px solid @BORDA@; border-radius: 4px;
+    padding: 5px 8px; min-height: 26px; selection-background-color: @REALCE@; selection-color: @REALCE_TEXTO@;
+}
+QDateEdit:focus { border-color: @REALCE@; outline: none; }
+QDateEdit::drop-down, QDateEdit::down-arrow { border: none; width: 18px; background: transparent; }
+QCalendarWidget { background: @POPUP@; }
+QCalendarWidget QWidget { alternate-background-color: @POPUP@; }
+QCalendarWidget QAbstractItemView:enabled { color: @TEXTO@; background: @POPUP@; selection-background-color: @SELECIONADO@; selection-color: @TEXTO@; }
+QCalendarWidget QToolButton { background: transparent; color: @TEXTO@; border: none; min-height: 28px; }
+QCalendarWidget QToolButton:hover { background: @HOVER@; }
+QCalendarWidget QSpinBox { background: @CONTROLE@; color: @TEXTO@; border: 1px solid @BORDA@; border-radius: 4px; }
+
+QMenu { background: @POPUP@; color: @TEXTO@; border: 1px solid @BORDA@; border-radius: 6px; padding: 5px; }
+QMenu::item { background: transparent; border-radius: 4px; padding: 7px 22px 7px 12px; }
+QMenu::item:selected { background: @SELECIONADO@; }
+QMenu::item:disabled { color: @SUAVE@; }
+QMenu::separator { height: 1px; background: @BORDA@; margin: 5px 8px; }
+QMenu::indicator { width: 12px; height: 12px; }
+
 QCheckBox { background: transparent; spacing: 7px; }
 QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid @BORDA@; border-radius: 3px; background: @CONTROLE@; }
 QCheckBox::indicator:checked { background: @REALCE@; border-color: @REALCE@; image: none; }

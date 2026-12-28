@@ -11,11 +11,13 @@ from PySide6.QtWidgets import (
 )
 
 from core.paths import VERSAO_APP
+from ui.about_view import SobreView
 from ui.data_view import DadosView
 from ui.employees_view import FuncionariosView
 from ui.models_view import ModelosView
 from ui.rules_view import RestricoesView
 from ui.schedule_view import AgendaView
+from ui.settings_view import ConfiguracoesView
 
 ITENS_NAVEGACAO = (
     ("Escala", "escala"),
@@ -23,6 +25,8 @@ ITENS_NAVEGACAO = (
     ("Funcionários", "funcionarios"),
     ("Restrições", "restricoes"),
     ("Dados", "dados"),
+    ("Configurações", "configuracoes"),
+    ("Sobre", "sobre"),
 )
 
 
@@ -76,17 +80,24 @@ class MainWindow(QMainWindow):
         self.funcionarios = FuncionariosView(contexto, ao_notificar=self._notificar)
         self.restricoes = RestricoesView(contexto, ao_notificar=self._notificar)
         self.dados = DadosView(contexto, ao_notificar=self._notificar)
+        self.configuracoes = ConfiguracoesView(
+            contexto, ao_notificar=self._notificar
+        )
+        self.sobre = SobreView(contexto)
         for visao in (
             self.agenda,
             self.modelos,
             self.funcionarios,
             self.restricoes,
             self.dados,
+            self.configuracoes,
+            self.sobre,
         ):
             self.paginas.addWidget(visao)
 
         self.agenda.mensagem.connect(self._notificar)
         self.dados.dados_importados.connect(self._atualizar_tudo)
+        self.configuracoes.data_alterada.connect(self.agenda.atualizar)
 
         raiz.addWidget(sidebar)
         raiz.addWidget(self.paginas, 1)

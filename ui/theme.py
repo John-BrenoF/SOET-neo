@@ -1,7 +1,7 @@
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication
 
-PALETA = {
+PALETA_ESCURA = {
     "FUNDO": "#161618",
     "SUPERFICIE": "#1b1b1e",
     "CONTROLE": "#232327",
@@ -20,8 +20,43 @@ PALETA = {
     "TRABALHO_TEXTO": "#5ce09b",
     "FOLGA": "#2a2113",
     "FOLGA_TEXTO": "#fbbf24",
+    "SEM_FUNDO": "#202024",
+    "SEM_TEXTO": "#71717a",
+    "FORA_FUNDO": "#1a1a1d",
+    "FORA_TEXTO": "#3f3f46",
+    "ICONE": "#e4e4e7",
     "ERRO": "#f87171",
 }
+
+PALETA_CLARA = {
+    "FUNDO": "#ffffff",
+    "SUPERFICIE": "#f4f4f6",
+    "CONTROLE": "#ffffff",
+    "POPUP": "#ffffff",
+    "TEXTO": "#0a0a0a",
+    "SUAVE": "#52525b",
+    "BORDA": "#d4d4d8",
+    "BORDA_SUTIL": "#e4e4e7",
+    "SELECIONADO": "#e8eefc",
+    "HOVER": "rgba(0, 0, 0, 0.05)",
+    "PRESSIONADO": "rgba(0, 0, 0, 0.10)",
+    "REALCE": "#2563eb",
+    "REALCE_HOVER": "#1d4ed8",
+    "REALCE_TEXTO": "#ffffff",
+    "TRABALHO": "#dcfce7",
+    "TRABALHO_TEXTO": "#15803d",
+    "FOLGA": "#fef3c7",
+    "FOLGA_TEXTO": "#b45309",
+    "SEM_FUNDO": "#f4f4f6",
+    "SEM_TEXTO": "#a1a1aa",
+    "FORA_FUNDO": "#fafafa",
+    "FORA_TEXTO": "#a1a1aa",
+    "ICONE": "#18181b",
+    "ERRO": "#dc2626",
+}
+
+PALETA = dict(PALETA_ESCURA)
+TEMA_ATUAL = {"nome": "escuro"}
 
 ESTILO = """
 QMainWindow { background: @FUNDO@; color: @TEXTO@; }
@@ -36,6 +71,7 @@ QLabel#titulo { font-size: 17px; font-weight: 600; }
 QLabel#marca { font-size: 16px; font-weight: 700; letter-spacing: 1.4px; color: @REALCE@; }
 QLabel#secao { font-size: 13px; font-weight: 600; }
 QLabel#muted { color: @SUAVE@; font-size: 12px; }
+QLabel#textoSobre { color: @SUAVE@; font-size: 13px; }
 QLabel#celulaData { font-size: 11px; font-weight: 600; color: @TEXTO@; }
 QLabel#celulaDia { font-size: 10px; color: @SUAVE@; }
 
@@ -132,11 +168,19 @@ QSpinBox::up-button, QSpinBox::down-button { width: 16px; background: transparen
 """
 
 
-def aplicar_tema(app):
+def aplicar_tema(app, nome="escuro"):
     if not isinstance(app, QApplication):
         return
+    paleta = PALETA_CLARA if nome == "claro" else PALETA_ESCURA
+    PALETA.clear()
+    PALETA.update(paleta)
+    TEMA_ATUAL["nome"] = "claro" if nome == "claro" else "escuro"
     estilo = ESTILO
     for chave, valor in PALETA.items():
         estilo = estilo.replace(f"@{chave}@", valor)
     app.setFont(QFont("Segoe UI", 10))
     app.setStyleSheet(estilo)
+
+
+def cor(chave):
+    return PALETA[chave]

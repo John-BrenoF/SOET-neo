@@ -1,7 +1,7 @@
 from PySide6 import __version__ as VERSAO_PYSIDE
 from PySide6.QtCore import Qt, qVersion
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from core.paths import NOME_APP, VERSAO_APP, caminho_icone
 
@@ -49,14 +49,20 @@ class SobreView(QWidget):
         layout.addSpacing(16)
 
         texto = QLabel(TEXTO_SOBRE)
+        texto.setObjectName("textoSobre")
         texto.setWordWrap(True)
         texto.setAlignment(Qt.AlignCenter)
         texto.setTextFormat(Qt.PlainText)
-        texto.setStyleSheet("color: #a1a1aa; font-size: 13px;")
         texto.setMinimumWidth(520)
         texto.setMaximumWidth(780)
         texto.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)
-        layout.addWidget(texto)
+        faixa = QWidget()
+        central = QHBoxLayout(faixa)
+        central.setContentsMargins(0, 0, 0, 0)
+        central.addStretch(1)
+        central.addWidget(texto)
+        central.addStretch(1)
+        layout.addWidget(faixa)
 
         layout.addSpacing(16)
 

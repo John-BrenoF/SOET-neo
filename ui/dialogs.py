@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.models import DIAS_NOMES, MESES_NOMES
+from ui.theme import PALETA
 from ui.widgets import botao, rotulo
 
 
@@ -101,11 +102,11 @@ class GerarEscalaDialog(QDialog):
         sequencia = [item.strip() for item in self.campo_sequencia.text().split(",")]
         sequencia = [item for item in sequencia if item]
         if not sequencia:
-            self.campo_sequencia.setStyleSheet("border-color: #f87171;")
+            self.campo_sequencia.setStyleSheet(f"border-color: {PALETA['ERRO']};")
             return
         invalidos = [item for item in sequencia if item not in ("a", "b", "c", "d")]
         if invalidos:
-            self.campo_sequencia.setStyleSheet("border-color: #f87171;")
+            self.campo_sequencia.setStyleSheet(f"border-color: {PALETA['ERRO']};")
             return
         self.sequencia = sequencia
         self.accept()

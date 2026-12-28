@@ -25,16 +25,9 @@ from PySide6.QtWidgets import (
 from core.excel_exporter import ExportadorExcel
 from core.models import DIAS_SIGLAS, MESES_NOMES, SIGLAS_MODELO
 from ui.dialogs import DiaDialog, GerarEscalaDialog
+from ui.icons import aplicar_icone
+from ui.theme import PALETA
 from ui.widgets import botao, cartao, rotulo
-
-COR_TRABALHO_FUNDO = "#163023"
-COR_TRABALHO_TEXTO = "#5ce09b"
-COR_FOLGA_FUNDO = "#2a2113"
-COR_FOLGA_TEXTO = "#fbbf24"
-COR_SEM_DADOS_FUNDO = "#202024"
-COR_SEM_DADOS_TEXTO = "#71717a"
-COR_FORA_FUNDO = "#1a1a1d"
-COR_FORA_TEXTO = "#3f3f46"
 
 
 class AgendaView(QWidget):
@@ -90,13 +83,15 @@ class AgendaView(QWidget):
         self.botao_ano.toggled.connect(self._alternar_modo)
         topo.addWidget(self.botao_ano)
 
-        gerar = botao("Gerar escala...", "ghost")
-        gerar.clicked.connect(self._gerar)
-        topo.addWidget(gerar)
+        self.botao_gerar = botao("Gerar escala...", "ghost")
+        self.botao_gerar.clicked.connect(self._gerar)
+        topo.addWidget(self.botao_gerar)
 
-        exportar = botao("Exportar Excel", "ghost")
-        exportar.clicked.connect(self._exportar)
-        topo.addWidget(exportar)
+        self.botao_exportar = botao("Exportar Excel", "ghost")
+        self.botao_exportar.clicked.connect(self._exportar)
+        topo.addWidget(self.botao_exportar)
+
+        self.atualizar_icones()
 
         raiz.addLayout(topo)
 
@@ -219,6 +214,11 @@ class AgendaView(QWidget):
             f"Semana de {segunda.strftime('%d/%m/%Y')} usando {rotulo_texto}"
         )
 
+    def atualizar_icones(self):
+        aplicar_icone(self.botao_modelos, "modelos-semanas")
+        aplicar_icone(self.botao_gerar, "escala")
+        aplicar_icone(self.botao_exportar, "dados")
+
     def _atualizar_tabela(self):
         funcionarios = self.contexto.funcionarios.ativos()
         self._funcionarios_visiveis = funcionarios
@@ -253,11 +253,11 @@ class AgendaView(QWidget):
             editavel = dia >= self.builder.data_inicio
             for linha, funcionario in enumerate(funcionarios):
                 if trabalhando is None:
-                    texto, fundo, cor = "", COR_SEM_DADOS_FUNDO, COR_SEM_DADOS_TEXTO
+                    texto, fundo, cor = "", PALETA["SEM_FUNDO"], PALETA["SEM_TEXTO"]
                 elif funcionario.id in trabalhando:
-                    texto, fundo, cor = "T", COR_TRABALHO_FUNDO, COR_TRABALHO_TEXTO
+                    texto, fundo, cor = "T", PALETA["TRABALHO"], PALETA["TRABALHO_TEXTO"]
                 else:
-                    texto, fundo, cor = "F", COR_FOLGA_FUNDO, COR_FOLGA_TEXTO
+                    texto, fundo, cor = "F", PALETA["FOLGA"], PALETA["FOLGA_TEXTO"]
                 item = QTableWidgetItem(texto)
                 item.setTextAlignment(Qt.AlignCenter)
                 item.setFont(fonte_trabalho)
@@ -324,13 +324,15 @@ class AgendaView(QWidget):
         )
         trabalhando = self.builder.trabalhando(data)
         if data < self.builder.data_inicio:
-            return base.replace("@COR@", COR_FORA_TEXTO).replace("@FUNDO@", COR_FORA_FUNDO)
-        if trabalhando is None:
-            return base.replace("@COR@", COR_SEM_DADOS_TEXTO).replace(
-                "@FUNDO@", COR_SEM_DADOS_FUNDO
+            return base.replace("@COR@", PALETA["FORA_TEXTO"]).replace(
+                "@FUNDO@", PALETA["FORA_FUNDO"]
             )
-        return base.replace("@COR@", COR_TRABALHO_TEXTO).replace(
-            "@FUNDO@", COR_TRABALHO_FUNDO
+        if trabalhando is None:
+            return base.replace("@COR@", PALETA["SEM_TEXTO"]).replace(
+                "@FUNDO@", PALETA["SEM_FUNDO"]
+            )
+        return base.replace("@COR@", PALETA["TRABALHO_TEXTO"]).replace(
+            "@FUNDO@", PALETA["TRABALHO"]
         )
 
     def _tooltip_dia(self, data):

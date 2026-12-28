@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.models import SEXOS
+from ui.theme import PALETA
 from ui.widgets import botao, rotulo
 
 
@@ -59,7 +60,7 @@ class FuncionarioDialog(QDialog):
 
     def _aceitar(self):
         if not self.campo_nome.text().strip():
-            self.campo_nome.setStyleSheet("border-color: #f87171;")
+            self.campo_nome.setStyleSheet(f"border-color: {PALETA['ERRO']};")
             return
         self.accept()
 

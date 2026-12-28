@@ -1,6 +1,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
+    QApplication,
     QButtonGroup,
     QFrame,
     QHBoxLayout,
@@ -16,19 +17,21 @@ from core.paths import VERSAO_APP, caminho_icone
 from ui.about_view import SobreView
 from ui.data_view import DadosView
 from ui.employees_view import FuncionariosView
+from ui.icons import aplicar_icone
 from ui.models_view import ModelosView
 from ui.rules_view import RestricoesView
 from ui.schedule_view import AgendaView
 from ui.settings_view import ConfiguracoesView
+from ui.theme import aplicar_tema
 
 ITENS_NAVEGACAO = (
-    ("Escala", "escala"),
-    ("Modelos", "modelos"),
-    ("Funcionários", "funcionarios"),
-    ("Restrições", "restricoes"),
-    ("Dados", "dados"),
-    ("Configurações", "configuracoes"),
-    ("Sobre", "sobre"),
+    ("Escala", "escala", "escala"),
+    ("Modelos", "modelos", "modelos-semanas"),
+    ("Funcionários", "funcionarios", "funcionarios"),
+    ("Regras", "restricoes", "restricoes"),
+    ("Dados", "dados", "dados"),
+    ("Configurações", "configuracoes", "configs"),
+    ("Sobre", "sobre", "sobre"),
 )
 
 
@@ -75,11 +78,12 @@ class MainWindow(QMainWindow):
         self.grupo_nav = QButtonGroup(self)
         self.grupo_nav.setExclusive(True)
         self.botoes_nav = []
-        for indice, (rotulo_texto, chave) in enumerate(ITENS_NAVEGACAO):
+        for indice, (rotulo_texto, chave, svg) in enumerate(ITENS_NAVEGACAO):
             button = QPushButton(rotulo_texto)
             button.setObjectName("nav")
             button.setCheckable(True)
             button.clicked.connect(lambda _, i=indice: self.trocar_pagina(i))
+            aplicar_icone(button, svg)
             self.grupo_nav.addButton(button, indice)
             self.botoes_nav.append(button)
             lateral.addWidget(button)
@@ -112,6 +116,7 @@ class MainWindow(QMainWindow):
         self.agenda.mensagem.connect(self._notificar)
         self.dados.dados_importados.connect(self._atualizar_tudo)
         self.configuracoes.data_alterada.connect(self.agenda.atualizar)
+        self.configuracoes.tema_alterado.connect(self._trocar_tema)
 
         raiz.addWidget(sidebar)
         raiz.addWidget(self.paginas, 1)
@@ -139,3 +144,9 @@ class MainWindow(QMainWindow):
 
     def _notificar(self, texto):
         self.statusBar().showMessage(texto, 8000)
+
+    def _trocar_tema(self, nome):
+        aplicar_tema(QApplication.instance(), nome)
+        for indice, (_, _, svg) in enumerate(ITENS_NAVEGACAO):
+            aplicar_icone(self.botoes_nav[indice], svg)
+        self.agenda.atualizar_icones()

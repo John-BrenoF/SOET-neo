@@ -17,8 +17,8 @@ def main():
     icone = caminho_icone()
     if icone.exists():
         app.setWindowIcon(QIcon(str(icone)))
-    aplicar_tema(app)
     contexto = AppContext()
+    aplicar_tema(app, contexto.config.ler().get("tema", "escuro"))
     janela = MainWindow(contexto)
     janela.show()
     return app.exec()

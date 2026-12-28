@@ -135,7 +135,7 @@ class DadosView(QWidget):
         self.rotulo_modelos.setText(
             f"Semanas com modelo: {semanas} · dias ajustados: {dias}"
         )
-        self.rotulo_regras.setText(f"Restrições cadastradas: {regras}")
+        self.rotulo_regras.setText(f"Regras cadastradas: {regras}")
         self.rotulo_edicao.setText(
             f"Edição liberada a partir de {data_inicio.strftime('%d/%m/%Y')}"
         )

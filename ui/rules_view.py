@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLineEdit,
@@ -24,6 +25,7 @@ from PySide6.QtWidgets import (
 from core.models import MESES_NOMES, TIPOS_REGRA
 from core.rules_engine import RegrasEngine
 from core.rules_store import validar_regra
+from ui.theme import PALETA
 from ui.widgets import botao, rotulo
 
 ROTULOS_TIPOS = {
@@ -38,7 +40,7 @@ ROTULOS_TIPOS = {
 class RegraDialog(QDialog):
     def __init__(self, regra=None, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Restrição")
+        self.setWindowTitle("Regra")
         self.setMinimumWidth(480)
         self.setMinimumHeight(360)
         layout = QVBoxLayout(self)
@@ -66,7 +68,7 @@ class RegraDialog(QDialog):
         self.campo_filtros.setFixedHeight(70)
         layout.addWidget(self.campo_filtros)
         self.rotulo_erro = rotulo("", "muted")
-        self.rotulo_erro.setStyleSheet("color: #f87171;")
+        self.rotulo_erro.setStyleSheet(f"color: {PALETA['ERRO']};")
         layout.addWidget(self.rotulo_erro)
         botoes = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         botoes.button(QDialogButtonBox.Ok).setText("Salvar")
@@ -75,7 +77,7 @@ class RegraDialog(QDialog):
         botoes.rejected.connect(self.reject)
         layout.addWidget(botoes)
         if regra is not None:
-            self.setWindowTitle("Editar restrição")
+            self.setWindowTitle("Editar regra")
             self.campo_nome.setText(regra.nome)
             indice = TIPOS_REGRA.index(regra.tipo) if regra.tipo in TIPOS_REGRA else 0
             self.campo_tipo.setCurrentIndex(indice)
@@ -128,7 +130,7 @@ class RestricoesView(QWidget):
 
         topo = QHBoxLayout()
         topo.setSpacing(8)
-        topo.addWidget(rotulo("Restrições", "titulo"))
+        topo.addWidget(rotulo("Regras", "titulo"))
         topo.addStretch(1)
         adicionar = botao("Adicionar", "primario")
         adicionar.clicked.connect(self._adicionar)
@@ -159,9 +161,9 @@ class RestricoesView(QWidget):
         self.tabela.itemDoubleClicked.connect(self._editar)
         layout.addWidget(self.tabela, 2)
 
-        separador = QWidget()
+        separador = QFrame()
+        separador.setObjectName("sep")
         separador.setFixedHeight(1)
-        separador.setStyleSheet("background: #303035;")
         layout.addWidget(separador)
 
         conferencia = QHBoxLayout()
@@ -183,7 +185,7 @@ class RestricoesView(QWidget):
 
         self.resultados = QTableWidget()
         self.resultados.setColumnCount(3)
-        self.resultados.setHorizontalHeaderLabels(["Data", "Restrição", "Ocorrência"])
+        self.resultados.setHorizontalHeaderLabels(["Data", "Regra", "Ocorrência"])
         self.resultados.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.resultados.verticalHeader().setVisible(False)
         cabecalho_resultado = self.resultados.horizontalHeader()
@@ -222,12 +224,12 @@ class RestricoesView(QWidget):
         dados = dialogo.dados()
         self.contexto.regras.adicionar(**dados)
         self.refresh()
-        self.ao_notificar(f"Restrição {dados['nome']} adicionada")
+        self.ao_notificar(f"Regra {dados['nome']} adicionada")
 
     def _editar(self, *_):
         regra_id = self._selecionado()
         if regra_id is None:
-            self.ao_notificar("Selecione uma restrição para editar")
+            self.ao_notificar("Selecione uma regra para editar")
             return
         regra = self.contexto.regras.obter(regra_id)
         if regra is None:
@@ -237,12 +239,12 @@ class RestricoesView(QWidget):
             return
         self.contexto.regras.atualizar(regra_id, dialogo.dados())
         self.refresh()
-        self.ao_notificar(f"Restrição {regra.nome} atualizada")
+        self.ao_notificar(f"Regra {regra.nome} atualizada")
 
     def _remover(self):
         regra_id = self._selecionado()
         if regra_id is None:
-            self.ao_notificar("Selecione uma restrição para remover")
+            self.ao_notificar("Selecione uma regra para remover")
             return
         regra = self.contexto.regras.obter(regra_id)
         if regra is None:
@@ -258,7 +260,7 @@ class RestricoesView(QWidget):
             return
         self.contexto.regras.remover(regra_id)
         self.refresh()
-        self.ao_notificar(f"Restrição {regra.nome} removida")
+        self.ao_notificar(f"Regra {regra.nome} removida")
 
     def _validar(self):
         ano = int(self.campo_ano.value())

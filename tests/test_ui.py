@@ -1,5 +1,6 @@
 from datetime import date
 
+from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QCheckBox, QDialog, QFrame, QLabel, QWidget
 
 from ui.about_view import SobreView
@@ -9,6 +10,7 @@ from ui.main_window import MainWindow
 from ui.models_view import ModelosView
 from ui.rules_view import RegraDialog, RestricoesView
 from ui.schedule_view import AgendaView
+from ui.settings_view import ConfiguracoesView
 
 
 def criar_agenda(contexto, qapp):
@@ -25,6 +27,8 @@ def test_janela_principal(qapp, contexto):
     assert not janela.windowIcon().isNull()
     assert janela.paginas.count() == 7
     assert len(janela.botoes_nav) == 7
+    assert [botao.text() for botao in janela.botoes_nav][3] == "Regras"
+    assert all(not botao.icon().isNull() for botao in janela.botoes_nav)
     janela.trocar_pagina(5)
     assert janela.paginas.currentIndex() == 5
     assert janela.botoes_nav[5].isChecked()
@@ -44,6 +48,9 @@ def test_agenda_grade_mensal(qapp, contexto, equipe):
     menu = vista._menu_modelos()
     assert len(menu.actions()) == 5
     assert "14/12 – 20/12" in menu.actions()[2].text()
+    assert not vista.botao_modelos.icon().isNull()
+    assert not vista.botao_gerar.icon().isNull()
+    assert not vista.botao_exportar.icon().isNull()
 
 
 def test_agenda_clique_altera_funcionario(qapp, contexto, equipe):
@@ -70,6 +77,19 @@ def test_agenda_bloqueia_periodo_anterior(qapp, contexto, equipe):
     assert contexto.escala.obter_dia(date(2026, 12, 1)) is None
 
 
+def test_configuracoes_tema(qapp, contexto):
+    mensagens = []
+    vista = ConfiguracoesView(contexto, ao_notificar=mensagens.append)
+    temas = []
+    vista.tema_alterado.connect(temas.append)
+    vista.campo_tema.setCurrentIndex(1)
+    assert temas == ["claro"]
+    assert contexto.config.ler().get("tema") == "claro"
+    assert any("claro" in texto for texto in mensagens)
+    vista.campo_tema.setCurrentIndex(0)
+    assert contexto.config.ler().get("tema") == "escuro"
+
+
 def test_sobre_minimalista(qapp, contexto):
     vista = SobreView(contexto)
     quadros = [
@@ -84,6 +104,19 @@ def test_sobre_minimalista(qapp, contexto):
     assert any("John Breno F" in texto for texto in textos)
     assert any("12/01/2027" in texto for texto in textos)
     assert any("Tasmasoft" in texto for texto in textos)
+
+
+def test_sobre_texto_centralizado(qapp, contexto):
+    vista = SobreView(contexto)
+    vista.resize(1090, 820)
+    vista.show()
+    qapp.processEvents()
+    marca = next(r for r in vista.findChildren(QLabel) if r.text() == "SOET")
+    texto = next(r for r in vista.findChildren(QLabel) if "LUME-MIT" in r.text())
+    centro_marca = marca.mapTo(vista, QPoint(0, 0)).x() + marca.width() / 2
+    centro_texto = texto.mapTo(vista, QPoint(0, 0)).x() + texto.width() / 2
+    assert abs(centro_marca - centro_texto) < 8
+    assert texto.height() >= texto.sizeHint().height() - 2
 
 
 def test_agenda_visao_anual(qapp, contexto, equipe):

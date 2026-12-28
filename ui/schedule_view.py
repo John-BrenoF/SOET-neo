@@ -134,7 +134,7 @@ class AgendaView(QWidget):
         self.tabela.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.tabela.verticalHeader().setDefaultSectionSize(30)
         self.tabela.horizontalHeader().setMinimumSectionSize(46)
-        self.tabela.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.tabela.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.tabela.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.tabela.itemClicked.connect(self._celula_clicada)
         self.tabela.itemDoubleClicked.connect(self._celula_dupla)
@@ -320,7 +320,6 @@ class AgendaView(QWidget):
                         f"{self.builder.data_inicio.strftime('%d/%m/%Y')}"
                     )
                 tabela.setItem(linha, coluna, item)
-        tabela.resizeColumnsToContents()
 
     def _atualizar_ano(self):
         self._limpar_layout(self.grade_ano)

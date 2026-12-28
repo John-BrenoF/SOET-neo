@@ -69,7 +69,6 @@ QFrame#sep { background: @BORDA_SUTIL@; max-height: 1px; border: none; }
 QLabel { background: transparent; color: @TEXTO@; }
 QLabel#titulo { font-size: 17px; font-weight: 600; }
 QLabel#marca { font-size: 16px; font-weight: 700; letter-spacing: 1.4px; color: @REALCE@; }
-QLabel#logoApp { border: 2px solid #000000; border-radius: 6px; padding: 3px; }
 QLabel#secao { font-size: 13px; font-weight: 600; }
 QLabel#muted { color: @SUAVE@; font-size: 12px; }
 QLabel#textoSobre { color: @SUAVE@; font-size: 13px; }

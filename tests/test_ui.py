@@ -40,7 +40,7 @@ def test_agenda_grade_semanal(qapp, contexto, equipe):
     vista = criar_agenda(contexto, qapp)
     assert vista.tabela.rowCount() == 6
     assert vista.tabela.columnCount() == 7
-    assert vista.tabela.verticalHeaderItem(0).text() == "Rodrigo"
+    assert vista.tabela.verticalHeaderItem(0).text() == "John"
     assert vista.tabela.horizontalHeaderItem(0).text() == "14/12\nSeg"
     assert vista.tabela.horizontalHeaderItem(6).text() == "20/12\nDom"
     assert "Semana de 14/12/2026" in vista.rotulo_semana.text()
@@ -62,9 +62,9 @@ def test_agenda_clique_altera_funcionario(qapp, contexto, equipe):
     item = vista.tabela.item(0, 0)
     vista._celula_clicada(item)
     assert contexto.escala.obter_dia(date(2026, 12, 14)) == {
-        "trabalham": [equipe["rodrigo"]]
+        "trabalham": [equipe["john"]]
     }
-    assert any("Rodrigo" in texto for texto in mensagens)
+    assert any("John" in texto for texto in mensagens)
     vista._celula_clicada(vista.tabela.item(0, 0))
     assert contexto.escala.obter_dia(date(2026, 12, 14)) == {"trabalham": []}
 
@@ -204,9 +204,9 @@ def test_modelos_view_edicao(qapp, contexto, equipe):
     marcas = vista.abas["a"].findChildren(QCheckBox)
     assert len(marcas) == 42
     marcas[0].setChecked(True)
-    assert contexto.modelos.obter("a").dias[0] == [equipe["rodrigo"]]
+    assert contexto.modelos.obter("a").dias[0] == [equipe["john"]]
     marcas[6].setChecked(True)
-    assert contexto.modelos.obter("a").dias[1] == [equipe["rodrigo"]]
+    assert contexto.modelos.obter("a").dias[1] == [equipe["john"]]
     marcas[0].setChecked(False)
     assert contexto.modelos.obter("a").dias[0] == []
 
@@ -217,7 +217,7 @@ def test_funcionarios_view(qapp, contexto, equipe):
     contexto.funcionarios.adicionar("Novo", "M", ["caixa"])
     vista.refresh()
     assert vista.tabela.rowCount() == 7
-    assert vista.tabela.item(6, 0).text() == "Novo"
+    assert vista.tabela.item(4, 0).text() == "Novo"
 
 
 def test_dialogo_funcionario(qapp):

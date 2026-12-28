@@ -24,6 +24,16 @@ def test_adicionar_listar_atualizar_remover(tmp_path):
     assert store.listar() == []
 
 
+def test_listar_ordenado_por_cargo_e_nome(tmp_path):
+    store = FuncionarioStore(tmp_path / "funcionarios.json")
+    store.adicionar("Zeca", grupos="caixa")
+    store.adicionar("Ana", grupos="caixa")
+    store.adicionar("Beto", grupos="balanca")
+    store.adicionar("Sem Grupo")
+    assert [item.nome for item in store.listar()] == ["Sem Grupo", "Beto", "Ana", "Zeca"]
+    assert [item.nome for item in store.ativos()] == ["Sem Grupo", "Beto", "Ana", "Zeca"]
+
+
 def test_nome_obrigatorio(tmp_path):
     store = FuncionarioStore(tmp_path / "funcionarios.json")
     with pytest.raises(ValueError):

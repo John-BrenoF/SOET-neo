@@ -23,13 +23,13 @@ def test_exportar_mes(contexto, equipe, tmp_path):
     planilha = workbook["2026-12"]
     assert planilha["A1"].value == "SOET - Escala de trabalho"
     assert planilha["A4"].value == "Data"
-    assert planilha["C4"].value == "Rodrigo"
+    assert planilha["C4"].value == "John"
     assert planilha["F4"].value == "Ana"
     assert planilha["A5"].value == "14/12/2026"
     assert planilha["B5"].value == "Seg"
     assert planilha["C5"].value == "F"
     assert planilha["F5"].value == "T"
-    assert planilha["C6"].value == "T"
+    assert planilha["C6"].value == "F"
     assert planilha["F6"].value == "F"
 
 

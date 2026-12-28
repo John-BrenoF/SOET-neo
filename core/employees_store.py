@@ -14,7 +14,16 @@ class FuncionarioStore:
         dados = ler_json(self.caminho, None)
         if not isinstance(dados, list):
             return []
-        return [Funcionario.de_dict(item) for item in dados if isinstance(item, dict)]
+        funcionarios = [
+            Funcionario.de_dict(item) for item in dados if isinstance(item, dict)
+        ]
+        return sorted(
+            funcionarios,
+            key=lambda item: (
+                tuple(grupo.casefold() for grupo in item.grupos),
+                item.nome.casefold(),
+            ),
+        )
 
     def ativos(self):
         return [funcionario for funcionario in self.listar() if funcionario.ativo]

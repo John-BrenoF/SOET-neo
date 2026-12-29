@@ -36,12 +36,13 @@ def test_icone_muda_com_tema(qapp):
 def test_tema_claro(qapp):
     aplicar_tema(qapp, "claro")
     try:
-        assert PALETA["FUNDO"] == "#ffffff"
-        assert PALETA["TEXTO"] == "#0a0a0a"
-        assert PALETA["REALCE"] == "#44685a"
-        assert PALETA["ICONE"] == "#18181b"
+        assert PALETA["FUNDO"] == "#f4f4f7"
+        assert PALETA["SUPERFICIE"] == "#ffffff"
+        assert PALETA["TEXTO"] == "#141417"
+        assert PALETA["REALCE"] == "#2e6b51"
+        assert PALETA["ICONE"] == "#141417"
         assert qapp.styleSheet()
-        assert "background: #ffffff" in qapp.styleSheet()
+        assert "background: #f4f4f7" in qapp.styleSheet()
     finally:
         aplicar_tema(qapp, "escuro")
     assert PALETA["FUNDO"] == PALETA_ESCURA["FUNDO"]
@@ -50,3 +51,42 @@ def test_tema_claro(qapp):
 
 def test_paletas_mesmas_chaves():
     assert set(PALETA_CLARA) == set(PALETA_ESCURA)
+
+
+def _luminancia(hexadecimal):
+    canais = [
+        int(hexadecimal[indice : indice + 2], 16) / 255 for indice in (1, 3, 5)
+    ]
+    ajustados = [
+        valor / 12.92 if valor <= 0.03928 else ((valor + 0.055) / 1.055) ** 2.4
+        for valor in canais
+    ]
+    return 0.2126 * ajustados[0] + 0.7152 * ajustados[1] + 0.0722 * ajustados[2]
+
+
+def _contraste(primeiro, segundo):
+    alto, baixo = sorted(
+        (_luminancia(primeiro), _luminancia(segundo)), reverse=True
+    )
+    return (alto + 0.05) / (baixo + 0.05)
+
+
+def test_tema_claro_contraste(qapp):
+    aplicar_tema(qapp, "claro")
+    try:
+        pares = (
+            ("TEXTO", "FUNDO"),
+            ("TEXTO", "SUPERFICIE"),
+            ("SUAVE", "SUPERFICIE"),
+            ("TRABALHO_TEXTO", "TRABALHO"),
+            ("FOLGA_TEXTO", "FOLGA"),
+            ("SEM_TEXTO", "SEM_FUNDO"),
+            ("FORA_TEXTO", "FORA_FUNDO"),
+            ("REALCE_TEXTO", "REALCE"),
+            ("ERRO", "SUPERFICIE"),
+        )
+        for texto, fundo in pares:
+            razao = _contraste(PALETA[texto], PALETA[fundo])
+            assert razao >= 4.5, (texto, fundo, round(razao, 2))
+    finally:
+        aplicar_tema(qapp, "escuro")

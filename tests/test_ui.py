@@ -76,10 +76,17 @@ def test_ficha_funcionario_flutuante(qapp, contexto, equipe):
     vista.resize(1100, 760)
     qapp.processEvents()
     assert abs(quadro.geometry().center().x() - vista.rect().center().x()) <= 1
-    vista.botao_fechar_detalhe.click()
+    assert not vista.overlay.isHidden()
+    assert vista.overlay_fundo.graphicsEffect() is not None
+    assert not vista.overlay_fundo.pixmap().isNull()
+    vista.overlay.mousePressEvent(None)
     assert quadro.isHidden()
+    assert vista.overlay.isHidden()
     assert not vista.detalhe_aberto
+    vista.tabela.itemClicked.emit(vista.tabela.item(1, 0))
+    assert not vista.overlay.isHidden()
     vista.close()
+    assert vista.overlay.isHidden()
 
 
 def test_indicador_modelo_na_tabela(qapp, contexto, equipe):
@@ -514,9 +521,15 @@ def test_funcionarios_ficha(qapp, contexto, equipe):
     item = vista.tabela.item(0, 0)
     vista.tabela.itemClicked.emit(item)
     assert not vista.cartao_detalhe.isHidden()
-    assert vista.rotulo_detalhe_nome.text().startswith("Nome: ")
-    assert vista.rotulo_detalhe_grupo.text().startswith("Grupo: ")
-    assert vista.rotulo_detalhe_sexo.text().startswith("Sexo: ")
+    assert vista.rotulo_detalhe_nome.text() == item.text()
+    assert vista.rotulo_detalhe_grupo_titulo.text() == "Grupo:"
+    assert vista.rotulo_detalhe_sexo_titulo.text() == "Sexo:"
+    assert vista.rotulo_detalhe_grupo.text() in (
+        "balanca",
+        "caixa",
+        "entregadores",
+    )
+    assert vista.rotulo_detalhe_sexo.text() in ("Masculino", "Feminino")
     assert vista.rotulo_detalhe_esquema.text().startswith("semana de ")
     assert len(vista.rotulos_dias) == 7
     assert all(marca.text() in ("T", "F", "—") for marca in vista.rotulos_dias)

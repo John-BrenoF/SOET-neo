@@ -1,14 +1,20 @@
 from datetime import date, timedelta
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QFrame,
+    QGridLayout,
+    QGraphicsBlurEffect,
+    QGraphicsDropShadowEffect,
     QHBoxLayout,
     QHeaderView,
+    QLabel,
     QLineEdit,
     QMessageBox,
     QComboBox,
@@ -79,6 +85,20 @@ class FuncionarioDialog(QDialog):
         }
 
 
+class FundoOverlay(QWidget):
+    clicado = Signal()
+
+    def mousePressEvent(self, evento):
+        self.clicado.emit()
+
+
+def _separador():
+    linha = QFrame()
+    linha.setObjectName("sep")
+    linha.setFixedHeight(1)
+    return linha
+
+
 class FuncionariosView(QWidget):
     ordenacao_alterada = Signal()
 
@@ -130,51 +150,83 @@ class FuncionariosView(QWidget):
         layout.addWidget(self.tabela, 1)
 
         self.cartao_detalhe = cartao()
+        self.cartao_detalhe.setParent(self)
+        self.cartao_detalhe.setFixedWidth(440)
+        sombra = QGraphicsDropShadowEffect()
+        sombra.setBlurRadius(32)
+        sombra.setOffset(0, 10)
+        sombra.setColor(QColor(0, 0, 0, 130))
+        self.sombra_cartao = sombra
+        self.cartao_detalhe.setGraphicsEffect(sombra)
         detalhe = QVBoxLayout(self.cartao_detalhe)
-        detalhe.setContentsMargins(14, 12, 14, 14)
-        detalhe.setSpacing(6)
+        detalhe.setContentsMargins(20, 14, 20, 18)
+        detalhe.setSpacing(8)
+
+        cabecalho = QHBoxLayout()
+        cabecalho.setSpacing(8)
         self.rotulo_detalhe_titulo = rotulo("Ficha do funcionário", "secao")
-        detalhe.addWidget(self.rotulo_detalhe_titulo)
+        self.rotulo_detalhe_titulo.setStyleSheet(
+            f"color: {PALETA['REALCE']}; letter-spacing: 0.8px;"
+        )
+        cabecalho.addWidget(self.rotulo_detalhe_titulo)
+        cabecalho.addStretch(1)
+        fechar = botao("Fechar", "subtle")
+        fechar.setFixedHeight(24)
+        fechar.clicked.connect(self._fechar_detalhe)
+        self.botao_fechar_detalhe = fechar
+        cabecalho.addWidget(fechar)
+        detalhe.addLayout(cabecalho)
+
         self.rotulo_detalhe_nome = rotulo("", "")
+        fonte_nome = QFont()
+        fonte_nome.setPointSize(15)
+        fonte_nome.setBold(True)
+        self.rotulo_detalhe_nome.setFont(fonte_nome)
+        detalhe.addWidget(self.rotulo_detalhe_nome)
+
+        detalhe.addWidget(_separador())
+
+        grade = QGridLayout()
+        grade.setHorizontalSpacing(12)
+        grade.setVerticalSpacing(8)
+        self.rotulo_detalhe_grupo_titulo = rotulo("Grupo:", "muted")
+        self.rotulo_detalhe_sexo_titulo = rotulo("Sexo:", "muted")
         self.rotulo_detalhe_grupo = rotulo("", "")
         self.rotulo_detalhe_sexo = rotulo("", "")
-        detalhe.addWidget(self.rotulo_detalhe_nome)
-        detalhe.addWidget(self.rotulo_detalhe_grupo)
-        detalhe.addWidget(self.rotulo_detalhe_sexo)
-        esquema_linha = QHBoxLayout()
-        esquema_linha.setSpacing(8)
-        esquema_linha.addWidget(rotulo("Esquema da semana atual:", "muted"))
-        self.rotulo_detalhe_esquema = rotulo("", "")
-        esquema_linha.addWidget(self.rotulo_detalhe_esquema)
-        esquema_linha.addStretch(1)
-        detalhe.addLayout(esquema_linha)
+        grade.addWidget(self.rotulo_detalhe_grupo_titulo, 0, 0)
+        grade.addWidget(self.rotulo_detalhe_grupo, 0, 1)
+        grade.addWidget(self.rotulo_detalhe_sexo_titulo, 1, 0)
+        grade.addWidget(self.rotulo_detalhe_sexo, 1, 1)
+        grade.setColumnStretch(1, 1)
+        detalhe.addLayout(grade)
+
+        detalhe.addWidget(_separador())
+
+        detalhe.addWidget(rotulo("Esquema da semana atual", "secao"))
+        self.rotulo_detalhe_esquema = rotulo("", "muted")
+        detalhe.addWidget(self.rotulo_detalhe_esquema)
+
         self.dias_detalhe = QHBoxLayout()
         self.dias_detalhe.setSpacing(6)
         detalhe.addLayout(self.dias_detalhe)
         self.rotulos_dias = []
         for sigla in DIAS_SIGLAS:
             quadro_dia = QVBoxLayout()
-            quadro_dia.setSpacing(2)
+            quadro_dia.setSpacing(3)
+            quadro_dia.setContentsMargins(0, 6, 0, 0)
             letra = rotulo(sigla, "muted")
             letra.setAlignment(Qt.AlignCenter)
             marca = rotulo("", "")
             marca.setAlignment(Qt.AlignCenter)
-            marca.setFixedWidth(30)
+            marca.setFixedSize(36, 28)
             quadro_dia.addWidget(letra)
             quadro_dia.addWidget(marca)
             self.dias_detalhe.addLayout(quadro_dia)
             self.rotulos_dias.append(marca)
         self.dias_detalhe.addStretch(1)
-        fechar = botao("Fechar", "ghost")
-        fechar.clicked.connect(self._fechar_detalhe)
-        self.botao_fechar_detalhe = fechar
-        linha_fechar = QHBoxLayout()
-        linha_fechar.addWidget(fechar)
-        linha_fechar.addStretch(1)
-        detalhe.addLayout(linha_fechar)
-        self.cartao_detalhe.setParent(self)
-        self.cartao_detalhe.setFixedWidth(420)
+
         self.cartao_detalhe.hide()
+        self._criar_overlay()
         self.detalhe_aberto = False
         self.refresh()
 
@@ -215,47 +267,70 @@ class FuncionariosView(QWidget):
         if funcionario is None:
             self._fechar_detalhe()
             return
-        self.rotulo_detalhe_nome.setText(f"Nome: {funcionario.nome}")
+        self.rotulo_detalhe_nome.setText(funcionario.nome)
         self.rotulo_detalhe_grupo.setText(
-            "Grupo: " + (", ".join(funcionario.grupos) or "—")
+            ", ".join(funcionario.grupos) or "—"
         )
         self.rotulo_detalhe_sexo.setText(
-            "Sexo: "
-            + {"M": "Masculino", "F": "Feminino"}.get(
+            {"M": "Masculino", "F": "Feminino"}.get(
                 funcionario.sexo, "Não informado"
             )
         )
         segunda = date.today() - timedelta(days=date.today().weekday())
-        marcacoes = []
         for posicao, marca in enumerate(self.rotulos_dias):
             data = segunda + timedelta(days=posicao)
             trabalhando = self.contexto.builder.trabalhando(data)
             if trabalhando is None:
                 marca.setText("—")
-                marca.setStyleSheet(f"color: {PALETA['SEM_TEXTO']};")
-                marcacoes.append(f"{DIAS_SIGLAS[posicao]} —")
+                fundo, cor = PALETA["SEM_FUNDO"], PALETA["SEM_TEXTO"]
             elif funcionario.id in trabalhando:
                 marca.setText("T")
-                marca.setStyleSheet(
-                    f"color: {PALETA['TRABALHO_TEXTO']}; font-weight: 700;"
-                )
-                marcacoes.append(f"{DIAS_SIGLAS[posicao]} T")
+                fundo, cor = PALETA["TRABALHO"], PALETA["TRABALHO_TEXTO"]
             else:
                 marca.setText("F")
-                marca.setStyleSheet(
-                    f"color: {PALETA['FOLGA_TEXTO']}; font-weight: 700;"
-                )
-                marcacoes.append(f"{DIAS_SIGLAS[posicao]} F")
+                fundo, cor = PALETA["FOLGA"], PALETA["FOLGA_TEXTO"]
+            marca.setStyleSheet(
+                f"background: {fundo}; color: {cor}; "
+                f"border: 1px solid {PALETA['BORDA_SUTIL']}; "
+                "border-radius: 6px; font-weight: 700; font-size: 12px;"
+            )
         self.rotulo_detalhe_esquema.setText(
             f"semana de {segunda.strftime('%d/%m/%Y')}"
         )
         self.detalhe_aberto = True
+        self._preparar_overlay()
         self.cartao_detalhe.show()
         self._posicionar_detalhe()
+
+    def _criar_overlay(self):
+        self.overlay = FundoOverlay(self)
+        self.overlay.hide()
+        self.overlay.clicado.connect(self._fechar_detalhe)
+        self.overlay_fundo = QLabel(self.overlay)
+        efeito = QGraphicsBlurEffect()
+        efeito.setBlurRadius(22)
+        self.overlay_efeito = efeito
+        self.overlay_fundo.setGraphicsEffect(efeito)
+        self.overlay_escuro = QWidget(self.overlay)
+        self.overlay_escuro.setStyleSheet("background: rgba(12, 14, 18, 0.5);")
+        self.overlay.setGeometry(self.rect())
+        self.overlay_fundo.setGeometry(self.rect())
+        self.overlay_escuro.setGeometry(self.rect())
+
+    def _preparar_overlay(self):
+        self.cartao_detalhe.hide()
+        self.overlay.hide()
+        self.overlay_fundo.setPixmap(self.grab())
+        self.overlay.setGeometry(self.rect())
+        self.overlay_fundo.setGeometry(self.rect())
+        self.overlay_escuro.setGeometry(self.rect())
+        self.overlay.show()
+        self.overlay.raise_()
 
     def _fechar_detalhe(self):
         self.detalhe_aberto = False
         self.cartao_detalhe.hide()
+        self.overlay.hide()
 
     def _posicionar_detalhe(self):
         self.cartao_detalhe.adjustSize()
@@ -269,8 +344,21 @@ class FuncionariosView(QWidget):
 
     def resizeEvent(self, evento):
         super().resizeEvent(evento)
-        if getattr(self, "cartao_detalhe", None) is not None and not self.cartao_detalhe.isHidden():
-            self._posicionar_detalhe()
+        if getattr(self, "_preparando_overlay", False):
+            return
+        if getattr(self, "detalhe_aberto", False):
+            self._preparando_overlay = True
+            try:
+                self._preparar_overlay()
+                self.cartao_detalhe.show()
+                self._posicionar_detalhe()
+            finally:
+                self._preparando_overlay = False
+
+    def hideEvent(self, evento):
+        super().hideEvent(evento)
+        if getattr(self, "detalhe_aberto", False):
+            self._fechar_detalhe()
 
     def _ao_alterar_ordem(self):
         ordem = self.combo_ordem.currentData()

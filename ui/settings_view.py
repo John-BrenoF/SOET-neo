@@ -81,7 +81,7 @@ class ConfiguracoesView(QWidget):
         layout.addLayout(linha)
         layout.addWidget(
             rotulo(
-                "O tema claro usa fundo branco, texto preto e azul como destaque.",
+                "O tema claro usa fundo cinza-claro, cartões brancos, texto escuro e verde como destaque.",
                 "muted",
             )
         )

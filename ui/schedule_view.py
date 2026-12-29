@@ -115,25 +115,27 @@ class AgendaView(QWidget):
         self.botao_exportar.clicked.connect(self._exportar)
         topo.addWidget(self.botao_exportar)
 
-        self.atualizar_icones()
-
         raiz.addLayout(topo)
 
         navegacao = QHBoxLayout()
         navegacao.setSpacing(8)
 
-        self.botao_sem_ant = botao("◀", "ghost")
-        self.botao_sem_ant.setFixedWidth(40)
+        self.botao_sem_ant = botao("", "ghost")
+        self.botao_sem_ant.setFixedWidth(46)
+        self.botao_sem_ant.setToolTip("Semana anterior")
         self.botao_sem_ant.clicked.connect(self._semana_anterior)
         navegacao.addWidget(self.botao_sem_ant)
 
         self.rotulo_semana = rotulo("", "secao")
         navegacao.addWidget(self.rotulo_semana)
 
-        self.botao_sem_prox = botao("▶", "ghost")
-        self.botao_sem_prox.setFixedWidth(40)
+        self.botao_sem_prox = botao("", "ghost")
+        self.botao_sem_prox.setFixedWidth(46)
+        self.botao_sem_prox.setToolTip("Próxima semana")
         self.botao_sem_prox.clicked.connect(self._semana_proxima)
         navegacao.addWidget(self.botao_sem_prox)
+
+        self.atualizar_icones()
 
         self.campo_ano = QSpinBox()
         self.campo_ano.setRange(self.builder.data_inicio.year, PADRAO_DATA_FIM.year)
@@ -386,9 +388,15 @@ class AgendaView(QWidget):
         )
 
     def atualizar_icones(self):
-        aplicar_icone(self.botao_modelos, "modelos-semanas")
-        aplicar_icone(self.botao_gerar, "escala")
-        aplicar_icone(self.botao_exportar, "dados")
+        aplicar_icone(self.botao_modelos, "layers")
+        aplicar_icone(self.botao_ano, "calendar")
+        aplicar_icone(self.botao_esquema, "user")
+        aplicar_icone(self.botao_gerar, "zap")
+        aplicar_icone(self.botao_aplicar, "check-circle")
+        aplicar_icone(self.botao_salvar, "save")
+        aplicar_icone(self.botao_exportar, "file-text")
+        aplicar_icone(self.botao_sem_ant, "chevron-left")
+        aplicar_icone(self.botao_sem_prox, "chevron-right")
 
     def _atualizar_tabela(self):
         funcionarios = self.contexto.funcionarios.ativos()

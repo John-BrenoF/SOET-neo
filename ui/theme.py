@@ -1,4 +1,4 @@
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import QApplication
 
 PALETA_ESCURA = {
@@ -72,6 +72,7 @@ QLabel#marca { font-size: 16px; font-weight: 700; letter-spacing: 1.4px; color: 
 QLabel#secao { font-size: 13px; font-weight: 600; }
 QLabel#muted { color: @SUAVE@; font-size: 12px; }
 QLabel#textoSobre { color: @SUAVE@; font-size: 13px; }
+QLabel#textoSobre a { color: @REALCE@; font-weight: 600; text-decoration: none; }
 QLabel#celulaData { font-size: 11px; font-weight: 600; color: @TEXTO@; }
 QLabel#celulaDia { font-size: 10px; color: @SUAVE@; }
 
@@ -98,7 +99,7 @@ QPushButton#nav { background: transparent; border: none; border-radius: 4px; tex
 QPushButton#nav:hover { background: @HOVER@; color: @TEXTO@; }
 QPushButton#nav:checked { background: @SELECIONADO@; color: @TEXTO@; font-weight: 600; }
 
-QPushButton#blocoModelo { background: @SUPERFICIE@; border: 1px solid @BORDA@; border-radius: 6px; padding: 12px 8px; min-height: 40px; font-weight: 500; }
+QPushButton#blocoModelo { background: @SUPERFICIE@; border: 1px solid @BORDA@; border-radius: 6px; padding: 12px 8px; min-height: 108px; font-weight: 500; }
 QPushButton#blocoModelo:hover { background: @HOVER@; border-color: @SUAVE@; }
 QPushButton#blocoModelo:checked { border: 2px solid @REALCE@; background: @SELECIONADO@; font-weight: 600; }
 QPushButton#blocoModelo:disabled { background: @SUPERFICIE@; border-color: @BORDA_SUTIL@; }
@@ -185,6 +186,10 @@ def aplicar_tema(app, nome="escuro"):
         estilo = estilo.replace(f"@{chave}@", valor)
     app.setFont(QFont("Segoe UI", 10))
     app.setStyleSheet(estilo)
+    cores = app.palette()
+    cores.setColor(QPalette.Link, QColor(PALETA["REALCE"]))
+    cores.setColor(QPalette.LinkVisited, QColor(PALETA["REALCE"]))
+    app.setPalette(cores)
 
 
 def cor(chave):

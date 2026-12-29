@@ -1,8 +1,10 @@
+import os
 from datetime import date
 
-from PySide6.QtCore import QPoint
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFrame, QLabel, QWidget
 
+from main import aplicar_escala_ui
 from ui.about_view import SobreView
 from ui.data_view import DadosView
 from ui.dialogs import EscolherModeloDialog, EsquemaFuncionarioDialog, ExportarSemanaDialog
@@ -12,7 +14,8 @@ from ui.models_view import ModelosView
 from ui.notifications_view import NotificacoesView
 from ui.rules_view import RegraDialog, RestricoesView
 from ui.schedule_view import AgendaView
-from ui.settings_view import ConfiguracoesView
+from ui.settings_view import ESCALAS_UI, ConfiguracoesView
+from ui.theme import aplicar_tema
 
 
 def criar_agenda(contexto, qapp):
@@ -643,3 +646,85 @@ def test_dados_historico(qapp, contexto, equipe, monkeypatch):
     contexto.funcionarios.atualizar(equipe["ana"], {"nome": "Outro Nome"})
     vista._voltar_historico()
     assert contexto.funcionarios.obter(equipe["ana"]).nome == "Outro Nome"
+
+
+def test_configuracoes_no_fundo_da_barra(qapp, contexto):
+    janela = MainWindow(contexto)
+    lateral = janela.findChild(QFrame, "sidebar").layout()
+    indice_config = lateral.indexOf(janela.botoes_nav[6])
+    assert indice_config >= 0
+    for indice, botao_nav in enumerate(janela.botoes_nav):
+        if indice != 6:
+            assert lateral.indexOf(botao_nav) < indice_config
+    assert indice_config == lateral.count() - 2
+    janela.trocar_pagina(6)
+    assert janela.paginas.currentIndex() == 6
+    assert janela.botoes_nav[6].isChecked()
+    janela.close()
+
+
+def test_sobre_link_clicavel(qapp, contexto):
+    vista = SobreView(contexto)
+    texto = next(r for r in vista.findChildren(QLabel) if "LUME-MIT" in r.text())
+    assert texto.textFormat() == Qt.RichText
+    assert texto.openExternalLinks()
+    assert '<a href="https://github.com/John-BrenoF">' in texto.text()
+    assert texto.text().count("<p>") >= 4
+
+
+def test_icone_nos_cards_de_modelo(qapp, contexto, equipe):
+    vista = ModelosView(contexto)
+    assert set(vista.icones_bloco) == {"a", "b", "c", "d"}
+    for bloco_icone in vista.icones_bloco.values():
+        assert not bloco_icone.pixmap().isNull()
+    antes = vista.icones_bloco["a"].pixmap().toImage()
+    aplicar_tema(qapp, "claro")
+    try:
+        vista.atualizar_icones()
+        assert vista.icones_bloco["a"].pixmap().toImage() != antes
+    finally:
+        aplicar_tema(qapp, "escuro")
+
+
+def test_escala_da_interface(qapp, contexto):
+    mensagens = []
+    vista = ConfiguracoesView(contexto, ao_notificar=mensagens.append)
+    assert vista.campo_escala.count() == len(ESCALAS_UI)
+    assert vista.campo_escala.currentData() == 1.0
+    vista.campo_escala.setCurrentIndex(ESCALAS_UI.index(1.25))
+    assert contexto.config.ler().get("escala_ui") == 1.25
+    assert any("125%" in texto for texto in mensagens)
+    contexto.config.salvar({**contexto.config.ler(), "escala_ui": 0.9})
+    vista.refresh()
+    assert vista.campo_escala.currentData() == 0.9
+
+
+def test_escala_ui_no_ambiente():
+    aplicar_escala_ui({"escala_ui": 1.25})
+    assert os.environ.get("QT_SCALE_FACTOR") == "1.25"
+    aplicar_escala_ui({})
+    assert "QT_SCALE_FACTOR" not in os.environ
+    aplicar_escala_ui({"escala_ui": "invalida"})
+    assert "QT_SCALE_FACTOR" not in os.environ
+
+
+def test_icones_dos_botoes(qapp, contexto, equipe):
+    janela = MainWindow(contexto)
+    botoes = (
+        janela.agenda.botao_salvar,
+        janela.agenda.botao_gerar,
+        janela.agenda.botao_sem_ant,
+        janela.funcionarios.botao_adicionar,
+        janela.restricoes.botao_remover,
+        janela.notificacoes.botao_limpar,
+        janela.dados.botao_importar,
+        janela.configuracoes.botoes_abrir[0],
+    )
+    assert all(not botao.icon().isNull() for botao in botoes)
+    aplicar_tema(qapp, "claro")
+    try:
+        janela._trocar_tema("claro")
+        assert all(not botao.icon().isNull() for botao in botoes)
+    finally:
+        janela._trocar_tema("escuro")
+    janela.close()

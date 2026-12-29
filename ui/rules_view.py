@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.models import MESES_NOMES, TIPOS_REGRA
+from ui.icons import aplicar_icone
 from core.rules_engine import RegrasEngine
 from core.rules_store import validar_regra
 from ui.theme import PALETA
@@ -138,6 +139,9 @@ class RestricoesView(QWidget):
         editar.clicked.connect(self._editar)
         remover = botao("Remover", "perigo")
         remover.clicked.connect(self._remover)
+        self.botao_adicionar = adicionar
+        self.botao_editar = editar
+        self.botao_remover = remover
         topo.addWidget(adicionar)
         topo.addWidget(editar)
         topo.addWidget(remover)
@@ -179,6 +183,7 @@ class RestricoesView(QWidget):
         conferencia.addWidget(self.campo_mes)
         validar = botao("Validar período", "ghost")
         validar.clicked.connect(self._validar)
+        self.botao_validar = validar
         conferencia.addWidget(validar)
         conferencia.addStretch(1)
         layout.addLayout(conferencia)
@@ -193,7 +198,14 @@ class RestricoesView(QWidget):
         cabecalho_resultado.setSectionResizeMode(1, QHeaderView.ResizeToContents)
         cabecalho_resultado.setSectionResizeMode(2, QHeaderView.Stretch)
         layout.addWidget(self.resultados, 2)
+        self.atualizar_icones()
         self.refresh()
+
+    def atualizar_icones(self):
+        aplicar_icone(self.botao_adicionar, "plus")
+        aplicar_icone(self.botao_editar, "edit-2")
+        aplicar_icone(self.botao_remover, "trash-2")
+        aplicar_icone(self.botao_validar, "check-circle")
 
     def refresh(self):
         regras = self.contexto.regras.listar()

@@ -5,6 +5,8 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWi
 
 from core.paths import NOME_APP, VERSAO_APP, caminho_icone
 
+LINK_SOBRE = "https://github.com/John-BrenoF"
+
 TEXTO_SOBRE = (
     "SOET (Sistema de Organização de Escala de Trabalho) é um sistema que "
     "organiza, gerencia e gera escalas de trabalho para o novo modelo de escala "
@@ -17,6 +19,13 @@ TEXTO_SOBRE = (
     "(28/12/2026) e seguirá fechado até o dia 12/01/2027 por questões de "
     "privacidade e estudos de como o SOET pode se expandir para mais usuários."
 )
+
+
+def texto_sobre_html():
+    paragrafos = "</p><p>".join(TEXTO_SOBRE.split("\n\n"))
+    return "<p>" + paragrafos.replace(
+        LINK_SOBRE, f'<a href="{LINK_SOBRE}">{LINK_SOBRE}</a>'
+    ) + "</p>"
 
 
 class SobreView(QWidget):
@@ -54,11 +63,13 @@ class SobreView(QWidget):
 
         layout.addSpacing(16)
 
-        texto = QLabel(TEXTO_SOBRE)
+        texto = QLabel()
         texto.setObjectName("textoSobre")
         texto.setWordWrap(True)
         texto.setAlignment(Qt.AlignCenter)
-        texto.setTextFormat(Qt.PlainText)
+        texto.setTextFormat(Qt.RichText)
+        texto.setOpenExternalLinks(True)
+        texto.setText(texto_sobre_html())
         texto.setMinimumWidth(520)
         texto.setMaximumWidth(780)
         texto.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)

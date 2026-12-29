@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.notifications import NotificacoesEngine
+from ui.icons import aplicar_icone
 from ui.widgets import botao, cartao, rotulo
 
 
@@ -33,6 +34,9 @@ class NotificacoesView(QWidget):
         atualizar = botao("Atualizar", "ghost")
         atualizar.clicked.connect(self.refresh)
         topo.addWidget(atualizar)
+        self.botao_limpar = limpar
+        self.botao_atualizar = atualizar
+        self.atualizar_icones()
         layout.addLayout(topo)
 
         quadro = cartao()
@@ -52,6 +56,10 @@ class NotificacoesView(QWidget):
         interna.addWidget(self.tabela)
         layout.addWidget(quadro, 1)
         self.refresh()
+
+    def atualizar_icones(self):
+        aplicar_icone(self.botao_limpar, "trash-2")
+        aplicar_icone(self.botao_atualizar, "refresh-cw")
 
     def refresh(self):
         avisos = NotificacoesEngine(self.contexto).verificar()

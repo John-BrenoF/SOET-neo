@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from core.excel_exporter import ExportadorExcel
 from core.models import MESES_NOMES
+from ui.icons import aplicar_icone
 from ui.widgets import botao, cartao, rotulo
 
 
@@ -39,6 +40,7 @@ class DadosView(QWidget):
         layout.addWidget(self._cartao_historico())
         layout.addWidget(self._cartao_resumo())
         layout.addStretch(1)
+        self.atualizar_icones()
         self.refresh()
 
     def _cartao_transferencia(self):
@@ -59,6 +61,8 @@ class DadosView(QWidget):
         exportar.clicked.connect(self._exportar_dados)
         importar = botao("Importar dados da pasta", "primario")
         importar.clicked.connect(self._importar_dados)
+        self.botao_exportar = exportar
+        self.botao_importar = importar
         botoes.addWidget(exportar)
         botoes.addWidget(importar)
         botoes.addStretch(1)
@@ -94,6 +98,8 @@ class DadosView(QWidget):
         exportar_mes.clicked.connect(self._exportar_mes)
         exportar_ano = botao("Exportar ano", "ghost")
         exportar_ano.clicked.connect(self._exportar_ano)
+        self.botao_exportar_mes = exportar_mes
+        self.botao_exportar_ano = exportar_ano
         linha.addWidget(rotulo("Período:", "muted"))
         linha.addWidget(self.campo_ano)
         linha.addWidget(self.campo_mes)
@@ -127,6 +133,7 @@ class DadosView(QWidget):
         layout.addWidget(self.tabela_historico)
         voltar = botao("Voltar para ponto antigo", "subtle")
         voltar.clicked.connect(self._voltar_historico)
+        self.botao_voltar = voltar
         linha = QHBoxLayout()
         linha.setSpacing(8)
         linha.addWidget(voltar)
@@ -149,6 +156,13 @@ class DadosView(QWidget):
         layout.addWidget(self.rotulo_regras)
         layout.addWidget(self.rotulo_edicao)
         return quadro
+
+    def atualizar_icones(self):
+        aplicar_icone(self.botao_exportar, "upload")
+        aplicar_icone(self.botao_importar, "download")
+        aplicar_icone(self.botao_exportar_mes, "file-text")
+        aplicar_icone(self.botao_exportar_ano, "file-text")
+        aplicar_icone(self.botao_voltar, "rotate-ccw")
 
     def refresh(self):
         disponiveis = self.contexto.transfer.disponiveis()

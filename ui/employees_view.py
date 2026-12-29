@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.models import DIAS_SIGLAS, SEXOS
+from ui.icons import aplicar_icone
 from ui.theme import PALETA
 from ui.widgets import botao, cartao, rotulo
 
@@ -128,10 +129,14 @@ class FuncionariosView(QWidget):
         editar.clicked.connect(self._editar)
         remover = botao("Remover", "perigo")
         remover.clicked.connect(self._remover)
+        self.botao_adicionar = adicionar
+        self.botao_editar = editar
+        self.botao_remover = remover
         topo.addWidget(adicionar)
         topo.addWidget(editar)
         topo.addWidget(remover)
         layout.addLayout(topo)
+        self.atualizar_icones()
 
         self.tabela = QTableWidget()
         self.tabela.setColumnCount(4)
@@ -229,6 +234,11 @@ class FuncionariosView(QWidget):
         self._criar_overlay()
         self.detalhe_aberto = False
         self.refresh()
+
+    def atualizar_icones(self):
+        aplicar_icone(self.botao_adicionar, "user-plus")
+        aplicar_icone(self.botao_editar, "edit-2")
+        aplicar_icone(self.botao_remover, "user-minus")
 
     def refresh(self):
         funcionarios = self.contexto.funcionarios.listar()

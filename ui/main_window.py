@@ -81,6 +81,11 @@ class MainWindow(QMainWindow):
         self.grupo_nav = QButtonGroup(self)
         self.grupo_nav.setExclusive(True)
         self.botoes_nav = []
+        indice_config = next(
+            indice
+            for indice, item in enumerate(ITENS_NAVEGACAO)
+            if item[1] == "configuracoes"
+        )
         for indice, (rotulo_texto, chave, svg) in enumerate(ITENS_NAVEGACAO):
             button = QPushButton(rotulo_texto)
             button.setObjectName("nav")
@@ -89,8 +94,10 @@ class MainWindow(QMainWindow):
             aplicar_icone(button, svg)
             self.grupo_nav.addButton(button, indice)
             self.botoes_nav.append(button)
-            lateral.addWidget(button)
+            if indice != indice_config:
+                lateral.addWidget(button)
         lateral.addStretch(1)
+        lateral.addWidget(self.botoes_nav[indice_config])
         versao = QLabel(f"v{VERSAO_APP}")
         versao.setObjectName("muted")
         lateral.addWidget(versao)
@@ -159,4 +166,15 @@ class MainWindow(QMainWindow):
         aplicar_tema(QApplication.instance(), nome)
         for indice, (_, _, svg) in enumerate(ITENS_NAVEGACAO):
             aplicar_icone(self.botoes_nav[indice], svg)
-        self.agenda.atualizar_icones()
+        for visao in (
+            self.agenda,
+            self.modelos,
+            self.funcionarios,
+            self.restricoes,
+            self.notificacoes,
+            self.dados,
+            self.configuracoes,
+        ):
+            metodo = getattr(visao, "atualizar_icones", None)
+            if callable(metodo):
+                metodo()

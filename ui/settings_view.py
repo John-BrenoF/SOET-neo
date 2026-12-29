@@ -11,9 +11,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ui.icons import aplicar_icone
 from ui.widgets import botao, cartao, rotulo
 
 TEMAS = (("Escuro", "escuro"), ("Claro", "claro"))
+ESCALAS_UI = (0.8, 0.9, 1.0, 1.1, 1.25, 1.5)
 
 
 class ConfiguracoesView(QWidget):
@@ -24,6 +26,7 @@ class ConfiguracoesView(QWidget):
         super().__init__(parent)
         self.contexto = contexto
         self.ao_notificar = ao_notificar or (lambda texto: None)
+        self.botoes_abrir = []
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 14, 16, 14)
         layout.setSpacing(12)
@@ -79,9 +82,28 @@ class ConfiguracoesView(QWidget):
         linha.addWidget(self.campo_tema)
         linha.addStretch(1)
         layout.addLayout(linha)
+
+        linha_escala = QHBoxLayout()
+        linha_escala.setSpacing(8)
+        linha_escala.addWidget(rotulo("Escala da interface:", "muted"))
+        self.campo_escala = QComboBox()
+        for escala in ESCALAS_UI:
+            self.campo_escala.addItem(f"{round(escala * 100)}%", escala)
+        atual_escala = self.contexto.config.ler().get("escala_ui", 1.0)
+        indice_escala = (
+            ESCALAS_UI.index(atual_escala) if atual_escala in ESCALAS_UI else 2
+        )
+        self.campo_escala.setCurrentIndex(indice_escala)
+        self.campo_escala.currentIndexChanged.connect(self._mudar_escala)
+        linha_escala.addWidget(self.campo_escala)
+        linha_escala.addStretch(1)
+        layout.addLayout(linha_escala)
+
         layout.addWidget(
             rotulo(
-                "O tema claro usa fundo cinza-claro, cartões brancos, texto escuro e verde como destaque.",
+                "O tema claro usa fundo cinza-claro, cartões brancos, texto escuro "
+                "e verde como destaque. A escala da interface é aplicada ao "
+                "reiniciar o app.",
                 "muted",
             )
         )
@@ -118,6 +140,8 @@ class ConfiguracoesView(QWidget):
         rotulo_caminho.setTextInteractionFlags(Qt.TextSelectableByMouse)
         conteudo.addWidget(rotulo_caminho, 1)
         abrir = botao("Abrir", "ghost")
+        aplicar_icone(abrir, "folder")
+        self.botoes_abrir.append(abrir)
         abrir.clicked.connect(lambda _, p=caminho: self._abrir_pasta(p))
         conteudo.addWidget(abrir)
         return linha
@@ -138,6 +162,19 @@ class ConfiguracoesView(QWidget):
         self.tema_alterado.emit(nome)
         self.ao_notificar(f"Tema {nome} aplicado")
 
+    def _mudar_escala(self, indice):
+        escala = self.campo_escala.currentData()
+        dados = self.contexto.config.ler()
+        dados["escala_ui"] = escala
+        self.contexto.config.salvar(dados)
+        self.ao_notificar(
+            f"Escala {round(escala * 100)}% salva; reinicie o app para aplicar"
+        )
+
+    def atualizar_icones(self):
+        for abrir in self.botoes_abrir:
+            aplicar_icone(abrir, "folder")
+
     def _abrir_pasta(self, caminho):
         caminho.mkdir(parents=True, exist_ok=True)
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(caminho)))
@@ -151,3 +188,8 @@ class ConfiguracoesView(QWidget):
         self.campo_tema.blockSignals(True)
         self.campo_tema.setCurrentIndex(1 if atual == "claro" else 0)
         self.campo_tema.blockSignals(False)
+        escala = self.contexto.config.ler().get("escala_ui", 1.0)
+        indice = ESCALAS_UI.index(escala) if escala in ESCALAS_UI else 2
+        self.campo_escala.blockSignals(True)
+        self.campo_escala.setCurrentIndex(indice)
+        self.campo_escala.blockSignals(False)

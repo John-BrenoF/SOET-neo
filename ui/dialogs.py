@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.models import DIAS_NOMES, MESES_NOMES, SIGLAS_MODELO
+from ui.icons import aplicar_icone
 from ui.theme import PALETA
 from ui.widgets import botao, rotulo
 
@@ -57,10 +58,12 @@ class DiaDialog(QDialog):
         layout.addWidget(area, 1)
         botoes = QHBoxLayout()
         usar_modelo = botao("Usar modelo da semana", "ghost")
+        aplicar_icone(usar_modelo, "layers")
         usar_modelo.clicked.connect(self._usar_modelo)
         cancelar = botao("Cancelar", "subtle")
         cancelar.clicked.connect(self.reject)
         confirmar = botao("Salvar", "primario")
+        aplicar_icone(confirmar, "save")
         confirmar.setDefault(True)
         confirmar.clicked.connect(self.accept)
         botoes.addWidget(usar_modelo)
@@ -102,6 +105,7 @@ class GerarEscalaDialog(QDialog):
         layout.addWidget(aviso)
         botoes = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         botoes.button(QDialogButtonBox.Ok).setText("Gerar")
+        aplicar_icone(botoes.button(QDialogButtonBox.Ok), "zap")
         botoes.button(QDialogButtonBox.Cancel).setText("Cancelar")
         botoes.accepted.connect(self._aceitar)
         botoes.rejected.connect(self.reject)
@@ -148,6 +152,7 @@ class ExportarSemanaDialog(QDialog):
         layout.addWidget(self.combo)
         botoes = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         botoes.button(QDialogButtonBox.Ok).setText("Baixar")
+        aplicar_icone(botoes.button(QDialogButtonBox.Ok), "download")
         botoes.button(QDialogButtonBox.Cancel).setText("Cancelar")
         botoes.accepted.connect(self.accept)
         botoes.rejected.connect(self.reject)
@@ -180,6 +185,7 @@ class EscolherModeloDialog(QDialog):
         cancelar = botao("Cancelar", "subtle")
         cancelar.clicked.connect(self.reject)
         confirmar = botao("Confirmar", "primario")
+        aplicar_icone(confirmar, "check-circle")
         confirmar.setDefault(True)
         confirmar.clicked.connect(self.accept)
         botoes.addWidget(cancelar)

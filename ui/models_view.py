@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
     QHeaderView,
+    QLabel,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -11,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.models import DIAS_SIGLAS, SIGLAS_MODELO
+from ui.icons import icone
 from ui.theme import PALETA
 from ui.widgets import botao, cartao, rotulo
 
@@ -41,6 +43,7 @@ class ModelosView(QWidget):
 
         linha_blocos = QHBoxLayout()
         linha_blocos.setSpacing(10)
+        self.icones_bloco = {}
         for sigla in SIGLAS_MODELO:
             bloco = botao("", "blocoModelo")
             bloco.setCheckable(True)
@@ -48,6 +51,10 @@ class ModelosView(QWidget):
             interno = QVBoxLayout(bloco)
             interno.setContentsMargins(10, 12, 10, 12)
             interno.setSpacing(2)
+            icone_bloco = QLabel()
+            icone_bloco.setAlignment(Qt.AlignCenter)
+            interno.addWidget(icone_bloco)
+            self.icones_bloco[sigla] = icone_bloco
             letra = rotulo(sigla.upper())
             letra.setAlignment(Qt.AlignCenter)
             letra.setStyleSheet("font-size: 26px; font-weight: 700;")
@@ -68,7 +75,12 @@ class ModelosView(QWidget):
         self.detalhe.setContentsMargins(14, 12, 14, 14)
         self.detalhe.setSpacing(8)
         layout.addWidget(self.quadro_detalhe, 1)
+        self.atualizar_icones()
         self.selecionar(SIGLAS_MODELO[0])
+
+    def atualizar_icones(self):
+        for icone_bloco in self.icones_bloco.values():
+            icone_bloco.setPixmap(icone("calendar", 26).pixmap(26, 26))
 
     def selecionar(self, sigla):
         self.selecionado = sigla

@@ -8,6 +8,7 @@ from PySide6.QtGui import QAction, QActionGroup, QColor, QFont
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QAbstractScrollArea,
+    QComboBox,
     QFileDialog,
     QGridLayout,
     QHBoxLayout,
@@ -26,7 +27,7 @@ from PySide6.QtWidgets import (
 
 from core.excel_exporter import ExportadorExcel
 from core.models import DIAS_SIGLAS, MESES_NOMES, PADRAO_DATA_FIM, SIGLAS_MODELO
-from ui.dialogs import DiaDialog, ExportarSemanaDialog, GerarEscalaDialog
+from ui.dialogs import DiaDialog, EsquemaFuncionarioDialog, ExportarSemanaDialog, GerarEscalaDialog
 from ui.icons import aplicar_icone
 from ui.theme import PALETA
 from ui.widgets import botao, cartao, rotulo
@@ -72,6 +73,15 @@ class AgendaView(QWidget):
         self.botao_ano.setCheckable(True)
         self.botao_ano.toggled.connect(self._alternar_modo)
         topo.addWidget(self.botao_ano)
+
+        self.combo_esquema = QComboBox()
+        self.combo_esquema.hide()
+        topo.addWidget(self.combo_esquema)
+
+        self.botao_esquema = botao("Esq. funcionário", "ghost")
+        self.botao_esquema.clicked.connect(self._abrir_esquema)
+        self.botao_esquema.hide()
+        topo.addWidget(self.botao_esquema)
 
         self.botao_gerar = botao("Gerar escala...", "ghost")
         self.botao_gerar.clicked.connect(self._gerar)
@@ -211,6 +221,7 @@ class AgendaView(QWidget):
         self.botao_sem_prox.setEnabled(self.semana < self._limite_final())
         self._atualizar_tabela()
         self._atualizar_ano()
+        self._atualizar_combo_esquema()
         self._buscar(self.campo_busca.text())
 
     def _limpar_layout(self, layout):
@@ -485,8 +496,38 @@ class AgendaView(QWidget):
     def _alternar_modo(self, ativado):
         self.modo_ano = bool(ativado)
         self.paginas.setCurrentIndex(1 if self.modo_ano else 0)
+        self.combo_esquema.setVisible(self.modo_ano)
+        self.botao_esquema.setVisible(self.modo_ano)
         if self.modo_ano:
             self._atualizar_ano()
+
+    def _atualizar_combo_esquema(self):
+        atual = self.combo_esquema.currentData()
+        funcionarios = self.contexto.funcionarios.ativos()
+        ids = [item.id for item in funcionarios]
+        existentes = [
+            self.combo_esquema.itemData(indice)
+            for indice in range(self.combo_esquema.count())
+        ]
+        if existentes == ids:
+            return
+        self.combo_esquema.clear()
+        for funcionario in funcionarios:
+            self.combo_esquema.addItem(funcionario.nome, funcionario.id)
+        if atual is not None:
+            indice = self.combo_esquema.findData(atual)
+            if indice >= 0:
+                self.combo_esquema.setCurrentIndex(indice)
+
+    def _abrir_esquema(self):
+        funcionario_id = self.combo_esquema.currentData()
+        if funcionario_id is None:
+            self.mensagem.emit("Cadastre funcionários para ver o esquema")
+            return
+        dialogo = EsquemaFuncionarioDialog(
+            self.contexto, funcionario_id, self.ano, parent=self
+        )
+        dialogo.exec()
 
     def _celula_clicada(self, item):
         dia = date.fromisoformat(item.data(Qt.UserRole))

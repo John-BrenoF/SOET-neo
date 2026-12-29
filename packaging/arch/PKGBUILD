@@ -1,6 +1,6 @@
 pkgname=soet-neo
 pkgver=1.0.0
-pkgrel=14
+pkgrel=15
 pkgdesc="Sistema de organização de escala de trabalho"
 arch=('any')
 url="https://github.com/John-BrenoF/soet-neo"

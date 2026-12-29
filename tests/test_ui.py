@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFrame, QLabel, QWidget
 
 from ui.about_view import SobreView
 from ui.data_view import DadosView
-from ui.dialogs import ExportarSemanaDialog
+from ui.dialogs import EsquemaFuncionarioDialog, ExportarSemanaDialog
 from ui.employees_view import FuncionarioDialog, FuncionariosView
 from ui.main_window import MainWindow
 from ui.models_view import ModelosView
@@ -386,6 +386,55 @@ def test_funcionarios_ordenacao(qapp, contexto, equipe):
     assert contexto.config.ordenacao() == "cargo"
     assert contexto.funcionarios.ordem == "cargo"
     assert vista.combo_ordem.currentText() == "Cargo + alfabética"
+
+
+def test_funcionarios_ficha(qapp, contexto, equipe):
+    contexto.modelos.definir_dia("a", 0, [equipe["ana"]])
+    contexto.builder.gerar_intervalo(date(2026, 12, 14), date(2027, 1, 3), ["a"] * 3)
+    vista = FuncionariosView(contexto)
+    assert vista.cartao_detalhe.isHidden()
+    item = vista.tabela.item(0, 0)
+    vista.tabela.itemClicked.emit(item)
+    assert not vista.cartao_detalhe.isHidden()
+    assert vista.rotulo_detalhe_nome.text().startswith("Nome: ")
+    assert vista.rotulo_detalhe_grupo.text().startswith("Grupo: ")
+    assert vista.rotulo_detalhe_sexo.text().startswith("Sexo: ")
+    assert vista.rotulo_detalhe_esquema.text().startswith("semana de ")
+    assert len(vista.rotulos_dias) == 7
+    assert all(marca.text() in ("T", "F", "—") for marca in vista.rotulos_dias)
+
+
+def test_esquema_anual_funcionario(qapp, contexto, equipe, monkeypatch):
+    for dia in range(7):
+        contexto.modelos.definir_dia("a", dia, [equipe["ana"]])
+    contexto.builder.gerar_intervalo(date(2026, 12, 14), date(2026, 12, 20), ["a"])
+    vista = criar_agenda(contexto, qapp)
+    assert vista.combo_esquema.isHidden()
+    assert vista.botao_esquema.isHidden()
+    vista.botao_ano.setChecked(True)
+    assert not vista.combo_esquema.isHidden()
+    assert not vista.botao_esquema.isHidden()
+    assert vista.combo_esquema.count() == 6
+    dialogo = EsquemaFuncionarioDialog(contexto, equipe["ana"], 2026)
+    assert dialogo.tabela.item(11, 13).text() == "T"
+    assert dialogo.tabela.item(11, 14).text() == "T"
+    assert dialogo.tabela.item(11, 21).text() == "—"
+    assert "7" in dialogo.resumo.text()
+    chamados = []
+
+    class Falso:
+        def __init__(self, ctx, func_id, ano, parent=None):
+            chamados.append((func_id, ano))
+
+        def exec(self):
+            return True
+
+    monkeypatch.setattr("ui.schedule_view.EsquemaFuncionarioDialog", Falso)
+    vista._abrir_esquema()
+    assert chamados and chamados[0][1] == 2026
+    vista.botao_ano.setChecked(False)
+    assert vista.combo_esquema.isHidden()
+    assert vista.botao_esquema.isHidden()
 
 
 def test_dialogo_funcionario(qapp):

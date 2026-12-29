@@ -1,5 +1,8 @@
-from datetime import timedelta
+from calendar import monthrange
+from datetime import date, timedelta
 
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -8,6 +11,8 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLineEdit,
     QScrollArea,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -148,3 +153,65 @@ class ExportarSemanaDialog(QDialog):
 
     def semana(self):
         return self.combo.currentData()
+
+
+class EsquemaFuncionarioDialog(QDialog):
+    def __init__(self, contexto, funcionario_id, ano, parent=None):
+        super().__init__(parent)
+        funcionario = contexto.funcionarios.obter(funcionario_id)
+        self.setWindowTitle("Esquema anual do funcionário")
+        self.setMinimumSize(760, 480)
+        layout = QVBoxLayout(self)
+        layout.setSpacing(10)
+        nome = funcionario.nome if funcionario else "—"
+        layout.addWidget(rotulo(f"Esquema anual de {nome} · {ano}", "titulo"))
+        dica = rotulo(
+            "T = trabalho · F = folga · — = sem escala ou fora do período",
+            "muted",
+        )
+        layout.addWidget(dica)
+        self.tabela = QTableWidget(12, 31)
+        self.tabela.setVerticalHeaderLabels(MESES_NOMES)
+        self.tabela.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.tabela.setSelectionMode(QTableWidget.NoSelection)
+        self.tabela.verticalHeader().setDefaultSectionSize(24)
+        self.tabela.horizontalHeader().setDefaultSectionSize(26)
+        self.tabela.setHorizontalHeaderLabels(
+            [str(dia) for dia in range(1, 32)]
+        )
+        total_trabalho = 0
+        for mes in range(1, 13):
+            ultimo = monthrange(ano, mes)[1]
+            for dia in range(1, 32):
+                if dia > ultimo:
+                    item = QTableWidgetItem("")
+                    item.setBackground(QColor(PALETA["SEM_FUNDO"]))
+                    self.tabela.setItem(mes - 1, dia - 1, item)
+                    continue
+                data = date(ano, mes, dia)
+                trabalhando = contexto.builder.trabalhando(data)
+                if trabalhando is None or funcionario is None:
+                    texto = "—"
+                    fundo, cor = PALETA["SEM_FUNDO"], PALETA["SEM_TEXTO"]
+                elif funcionario.id in trabalhando:
+                    texto = "T"
+                    fundo, cor = PALETA["TRABALHO"], PALETA["TRABALHO_TEXTO"]
+                    total_trabalho += 1
+                else:
+                    texto = "F"
+                    fundo, cor = PALETA["FOLGA"], PALETA["FOLGA_TEXTO"]
+                item = QTableWidgetItem(texto)
+                item.setTextAlignment(Qt.AlignCenter)
+                item.setBackground(QColor(fundo))
+                item.setForeground(QColor(cor))
+                self.tabela.setItem(mes - 1, dia - 1, item)
+        self.tabela.resizeColumnsToContents()
+        layout.addWidget(self.tabela, 1)
+        self.resumo = rotulo(f"Dias de trabalho no ano: {total_trabalho}", "secao")
+        layout.addWidget(self.resumo)
+        fechar = botao("Fechar", "subtle")
+        fechar.clicked.connect(self.accept)
+        linha = QHBoxLayout()
+        linha.addWidget(fechar)
+        linha.addStretch(1)
+        layout.addLayout(linha)

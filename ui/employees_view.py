@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -16,9 +18,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from core.models import SEXOS
+from core.models import DIAS_SIGLAS, SEXOS
 from ui.theme import PALETA
-from ui.widgets import botao, rotulo
+from ui.widgets import botao, cartao, rotulo
 
 
 class FuncionarioDialog(QDialog):
@@ -124,7 +126,47 @@ class FuncionariosView(QWidget):
         cabecalho.setSectionResizeMode(2, QHeaderView.Stretch)
         cabecalho.setSectionResizeMode(3, QHeaderView.ResizeToContents)
         self.tabela.itemDoubleClicked.connect(self._editar)
+        self.tabela.itemClicked.connect(self._mostrar_detalhe)
         layout.addWidget(self.tabela, 1)
+
+        self.cartao_detalhe = cartao()
+        detalhe = QVBoxLayout(self.cartao_detalhe)
+        detalhe.setContentsMargins(14, 12, 14, 14)
+        detalhe.setSpacing(6)
+        self.rotulo_detalhe_titulo = rotulo("Ficha do funcionário", "secao")
+        detalhe.addWidget(self.rotulo_detalhe_titulo)
+        self.rotulo_detalhe_nome = rotulo("", "")
+        self.rotulo_detalhe_grupo = rotulo("", "")
+        self.rotulo_detalhe_sexo = rotulo("", "")
+        detalhe.addWidget(self.rotulo_detalhe_nome)
+        detalhe.addWidget(self.rotulo_detalhe_grupo)
+        detalhe.addWidget(self.rotulo_detalhe_sexo)
+        esquema_linha = QHBoxLayout()
+        esquema_linha.setSpacing(8)
+        esquema_linha.addWidget(rotulo("Esquema da semana atual:", "muted"))
+        self.rotulo_detalhe_esquema = rotulo("", "")
+        esquema_linha.addWidget(self.rotulo_detalhe_esquema)
+        esquema_linha.addStretch(1)
+        detalhe.addLayout(esquema_linha)
+        self.dias_detalhe = QHBoxLayout()
+        self.dias_detalhe.setSpacing(6)
+        detalhe.addLayout(self.dias_detalhe)
+        self.rotulos_dias = []
+        for sigla in DIAS_SIGLAS:
+            quadro_dia = QVBoxLayout()
+            quadro_dia.setSpacing(2)
+            letra = rotulo(sigla, "muted")
+            letra.setAlignment(Qt.AlignCenter)
+            marca = rotulo("", "")
+            marca.setAlignment(Qt.AlignCenter)
+            marca.setFixedWidth(30)
+            quadro_dia.addWidget(letra)
+            quadro_dia.addWidget(marca)
+            self.dias_detalhe.addLayout(quadro_dia)
+            self.rotulos_dias.append(marca)
+        self.dias_detalhe.addStretch(1)
+        self.cartao_detalhe.hide()
+        layout.addWidget(self.cartao_detalhe)
         self.refresh()
 
     def refresh(self):
@@ -143,6 +185,10 @@ class FuncionariosView(QWidget):
                     item.setForeground(Qt.gray)
                 self.tabela.setItem(linha, coluna, item)
             self.tabela.item(linha, 0).setData(Qt.UserRole, funcionario.id)
+        if self.tabela.currentRow() >= 0:
+            item = self.tabela.item(self.tabela.currentRow(), 0)
+            if item is not None:
+                self._mostrar_detalhe(item)
 
     def _selecionado(self):
         linha = self.tabela.currentRow()
@@ -152,6 +198,49 @@ class FuncionariosView(QWidget):
         if item is None:
             return None
         return item.data(Qt.UserRole)
+
+    def _mostrar_detalhe(self, item):
+        funcionario = self.contexto.funcionarios.obter(
+            item.data(Qt.UserRole)
+        )
+        if funcionario is None:
+            self.cartao_detalhe.hide()
+            return
+        self.rotulo_detalhe_nome.setText(f"Nome: {funcionario.nome}")
+        self.rotulo_detalhe_grupo.setText(
+            "Grupo: " + (", ".join(funcionario.grupos) or "—")
+        )
+        self.rotulo_detalhe_sexo.setText(
+            "Sexo: "
+            + {"M": "Masculino", "F": "Feminino"}.get(
+                funcionario.sexo, "Não informado"
+            )
+        )
+        segunda = date.today() - timedelta(days=date.today().weekday())
+        marcacoes = []
+        for posicao, marca in enumerate(self.rotulos_dias):
+            data = segunda + timedelta(days=posicao)
+            trabalhando = self.contexto.builder.trabalhando(data)
+            if trabalhando is None:
+                marca.setText("—")
+                marca.setStyleSheet(f"color: {PALETA['SEM_TEXTO']};")
+                marcacoes.append(f"{DIAS_SIGLAS[posicao]} —")
+            elif funcionario.id in trabalhando:
+                marca.setText("T")
+                marca.setStyleSheet(
+                    f"color: {PALETA['TRABALHO_TEXTO']}; font-weight: 700;"
+                )
+                marcacoes.append(f"{DIAS_SIGLAS[posicao]} T")
+            else:
+                marca.setText("F")
+                marca.setStyleSheet(
+                    f"color: {PALETA['FOLGA_TEXTO']}; font-weight: 700;"
+                )
+                marcacoes.append(f"{DIAS_SIGLAS[posicao]} F")
+        self.rotulo_detalhe_esquema.setText(
+            f"semana de {segunda.strftime('%d/%m/%Y')}"
+        )
+        self.cartao_detalhe.show()
 
     def _ao_alterar_ordem(self):
         ordem = self.combo_ordem.currentData()

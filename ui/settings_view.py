@@ -7,11 +7,17 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QDateEdit,
+    QLineEdit,
     QVBoxLayout,
     QWidget,
 )
 
+from core.paths import salvar_pastas
+from ui import auth
+from ui.auth import TrocarSenhaDialog
+from ui.dialogs import AlterarPastasDialog
 from ui.icons import aplicar_icone
+from ui.theme import PALETA
 from ui.widgets import botao, cartao, rotulo
 
 TEMAS = (("Escuro", "escuro"), ("Claro", "claro"))
@@ -33,6 +39,7 @@ class ConfiguracoesView(QWidget):
         layout.addWidget(rotulo("Configurações", "titulo"))
         layout.addWidget(self._cartao_edicao())
         layout.addWidget(self._cartao_aparencia())
+        layout.addWidget(self._cartao_conta())
         layout.addWidget(self._cartao_diretorios())
         layout.addStretch(1)
 
@@ -109,6 +116,81 @@ class ConfiguracoesView(QWidget):
         )
         return quadro
 
+    def _cartao_conta(self):
+        quadro = cartao()
+        layout = QVBoxLayout(quadro)
+        layout.setContentsMargins(14, 12, 14, 14)
+        layout.setSpacing(8)
+        layout.addWidget(rotulo("Conta offline", "secao"))
+        self.rotulo_conta = rotulo("", "muted")
+        layout.addWidget(self.rotulo_conta)
+        self.rotulo_conta_erro = rotulo("", "muted")
+        self.rotulo_conta_erro.setStyleSheet(f"color: {PALETA['ERRO']};")
+        layout.addWidget(self.rotulo_conta_erro)
+        linha = QHBoxLayout()
+        linha.setSpacing(8)
+        self.campo_conta_nome = QLineEdit()
+        self.campo_conta_nome.setPlaceholderText("Nome da conta")
+        self.campo_conta_senha = QLineEdit()
+        self.campo_conta_senha.setPlaceholderText("Senha")
+        self.campo_conta_senha.setEchoMode(QLineEdit.Password)
+        self.campo_conta_senha.returnPressed.connect(self._salvar_conta)
+        self.botao_conta = botao("Criar conta", "primario")
+        aplicar_icone(self.botao_conta, "user-plus")
+        self.botao_conta.clicked.connect(self._salvar_conta)
+        self.botao_trocar_senha = botao("Alterar senha", "ghost")
+        aplicar_icone(self.botao_trocar_senha, "edit-2")
+        self.botao_trocar_senha.clicked.connect(self._trocar_senha)
+        linha.addWidget(self.campo_conta_nome)
+        linha.addWidget(self.campo_conta_senha)
+        linha.addWidget(self.botao_conta)
+        linha.addWidget(self.botao_trocar_senha)
+        linha.addStretch(1)
+        layout.addLayout(linha)
+        layout.addWidget(
+            rotulo(
+                "A conta valida ações sensíveis: voltar no histórico, remover "
+                "funcionários, salvar regras, importar dados e alterar pastas. "
+                "Só o hash da senha é guardado.",
+                "muted",
+            )
+        )
+        self._atualizar_conta()
+        return quadro
+
+    def _atualizar_conta(self):
+        criada = self.contexto.conta.criada()
+        if criada:
+            self.rotulo_conta.setText(
+                f"Conta: {self.contexto.conta.usuario()} · senha protege as ações sensíveis"
+            )
+        else:
+            self.rotulo_conta.setText("Nenhuma conta criada")
+        self.campo_conta_nome.setVisible(not criada)
+        self.campo_conta_senha.setVisible(not criada)
+        self.botao_conta.setVisible(not criada)
+        self.botao_trocar_senha.setVisible(criada)
+        self.rotulo_conta_erro.setText("")
+
+    def _salvar_conta(self):
+        try:
+            self.contexto.conta.criar(
+                self.campo_conta_nome.text(), self.campo_conta_senha.text()
+            )
+        except ValueError as erro:
+            self.rotulo_conta_erro.setText(str(erro))
+            return
+        self.campo_conta_nome.clear()
+        self.campo_conta_senha.clear()
+        self._atualizar_conta()
+        self.ao_notificar("Conta criada")
+
+    def _trocar_senha(self):
+        dialogo = TrocarSenhaDialog(self.contexto, self)
+        if dialogo.exec():
+            self._atualizar_conta()
+            self.ao_notificar("Senha da conta alterada")
+
     def _cartao_diretorios(self):
         quadro = cartao()
         layout = QVBoxLayout(quadro)
@@ -128,7 +210,30 @@ class ConfiguracoesView(QWidget):
                 "muted",
             )
         )
+        linha_acoes = QHBoxLayout()
+        linha_acoes.setSpacing(8)
+        alterar = botao("Alterar pastas", "ghost")
+        aplicar_icone(alterar, "folder")
+        alterar.clicked.connect(self._alterar_pastas)
+        self.botao_alterar_pastas = alterar
+        linha_acoes.addWidget(alterar)
+        linha_acoes.addStretch(1)
+        layout.addLayout(linha_acoes)
         return quadro
+
+    def _alterar_pastas(self):
+        if not auth.pedir_autenticacao(self.contexto, self):
+            return
+        dialogo = AlterarPastasDialog(
+            self.contexto.diretorio_dados,
+            self.contexto.diretorio_transferencia,
+            self,
+        )
+        if not dialogo.exec():
+            return
+        dados, transferencia = dialogo.pastas()
+        salvar_pastas(dados or None, transferencia or None)
+        self.ao_notificar("Pastas atualizadas; reinicie o SOET para aplicar")
 
     def _linha_diretorio(self, titulo, caminho):
         linha = QWidget()
@@ -174,6 +279,9 @@ class ConfiguracoesView(QWidget):
     def atualizar_icones(self):
         for abrir in self.botoes_abrir:
             aplicar_icone(abrir, "folder")
+        aplicar_icone(self.botao_alterar_pastas, "folder")
+        aplicar_icone(self.botao_conta, "user-plus")
+        aplicar_icone(self.botao_trocar_senha, "edit-2")
 
     def _abrir_pasta(self, caminho):
         caminho.mkdir(parents=True, exist_ok=True)

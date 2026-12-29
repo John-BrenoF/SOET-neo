@@ -2,12 +2,27 @@ import os
 from datetime import date
 
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFrame, QLabel, QScrollArea, QWidget
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import (
+    QDialog,
+    QDialogButtonBox,
+    QFrame,
+    QLabel,
+    QMessageBox,
+    QScrollArea,
+    QWidget,
+)
 
 from main import aplicar_escala_ui
 from ui.about_view import SobreView
+from ui.auth import EntrarDialog, pedir_autenticacao
 from ui.data_view import DadosView
-from ui.dialogs import EscolherModeloDialog, EsquemaFuncionarioDialog, ExportarSemanaDialog
+from ui.dialogs import (
+    AlterarPastasDialog,
+    EscolherModeloDialog,
+    EsquemaFuncionarioDialog,
+    ExportarSemanaDialog,
+)
 from ui.employees_view import FuncionarioDialog, FuncionariosView
 from ui.main_window import MainWindow
 from ui.models_view import ModelosView
@@ -622,6 +637,9 @@ def test_dados_view(qapp, contexto, equipe):
 
 
 def test_dados_historico(qapp, contexto, equipe, monkeypatch):
+    monkeypatch.setattr(
+        "ui.auth.pedir_autenticacao", lambda *args, **kwargs: True
+    )
     contexto.historico.salvar("Semana 14/12/2026 a 20/12/2026")
     contexto.funcionarios.atualizar(equipe["ana"], {"nome": "Ana Alterada"})
     mensagens = []
@@ -669,6 +687,178 @@ def test_pagina_dados_sem_rolagem_desnecessaria(qapp, contexto):
         )
         assert tabela.geometry().height() == necessaria
     vista.close()
+
+
+def test_criar_conta_offline(qapp, contexto, monkeypatch):
+    monkeypatch.setattr("core.auth.time.sleep", lambda segundos: None)
+    mensagens = []
+    vista = ConfiguracoesView(contexto, ao_notificar=mensagens.append)
+    assert "Nenhuma conta" in vista.rotulo_conta.text()
+    assert vista.campo_conta_nome.isHidden() is False
+    assert vista.botao_conta.isHidden() is False
+    assert vista.botao_trocar_senha.isHidden()
+    vista._salvar_conta()
+    assert "Informe" in vista.rotulo_conta_erro.text()
+    assert not contexto.conta.criada()
+    vista.campo_conta_nome.setText("joao")
+    vista.campo_conta_senha.setText("senha-secreta")
+    vista._salvar_conta()
+    assert contexto.conta.criada()
+    assert contexto.conta.usuario() == "joao"
+    assert "joao" in vista.rotulo_conta.text()
+    assert vista.campo_conta_nome.isHidden()
+    assert vista.campo_conta_senha.isHidden()
+    assert vista.botao_conta.isHidden()
+    assert vista.botao_trocar_senha.isHidden() is False
+    assert any("Conta criada" in texto for texto in mensagens)
+    cru = (contexto.diretorio_dados / "conta.json").read_text(encoding="utf-8")
+    assert "senha-secreta" not in cru
+    vista.refresh()
+    assert "joao" in vista.rotulo_conta.text()
+
+
+def test_dialogo_entrada_valida_senha(qapp, contexto, monkeypatch):
+    sleeps = []
+    monkeypatch.setattr("core.auth.time.sleep", sleeps.append)
+    contexto.conta.criar("joao", "senha-secreta")
+    dialogo = EntrarDialog(contexto)
+    assert dialogo.campo_usuario.text() == "joao"
+    dialogo.campo_senha.setText("errada")
+    dialogo._aceitar()
+    QTest.qWait(50)
+    assert sleeps == [2.0]
+    assert "incorretos" in dialogo.rotulo_erro.text()
+    assert dialogo.botao_entrar.isEnabled()
+    assert dialogo.result() != QDialog.Accepted
+    dialogo.campo_senha.setText("senha-secreta")
+    dialogo._aceitar()
+    QTest.qWait(50)
+    assert sleeps == [2.0, 2.0]
+    assert dialogo.result() == QDialog.Accepted
+
+
+def test_acao_sem_conta_mostra_aviso(qapp, contexto, monkeypatch):
+    avisos = []
+    monkeypatch.setattr(
+        "ui.auth.QMessageBox.warning", lambda *args: avisos.append(args[1:])
+    )
+    assert pedir_autenticacao(contexto) is False
+    assert avisos and "Configurações" in avisos[0][1]
+
+
+def test_acoes_sensiveis_exigem_login(qapp, contexto, equipe, monkeypatch):
+    monkeypatch.setattr(
+        "ui.auth.pedir_autenticacao", lambda *args, **kwargs: False
+    )
+    funcionarios = FuncionariosView(contexto)
+    funcionarios.tabela.selectRow(0)
+    funcionarios._remover()
+    assert len(contexto.funcionarios.listar()) == 6
+    restricoes = RestricoesView(contexto)
+    restricoes._adicionar()
+    assert contexto.regras.listar() == []
+    contexto.historico.salvar("Ponto de teste")
+    contexto.funcionarios.atualizar(equipe["ana"], {"nome": "Ana Mudou"})
+    dados = DadosView(contexto)
+    dados.tabela_historico.selectRow(0)
+    dados._voltar_historico()
+    assert contexto.funcionarios.obter(equipe["ana"]).nome == "Ana Mudou"
+    contexto.transfer.exportar()
+    contexto.funcionarios.atualizar(equipe["ana"], {"nome": "Ana Import"})
+    dados._importar_dados()
+    assert contexto.funcionarios.obter(equipe["ana"]).nome == "Ana Import"
+
+
+def test_acoes_sensiveis_com_login_executam(qapp, contexto, equipe, monkeypatch):
+    monkeypatch.setattr(
+        "ui.auth.pedir_autenticacao", lambda *args, **kwargs: True
+    )
+    monkeypatch.setattr(
+        "ui.data_view.QMessageBox.question", lambda *args, **kwargs: QMessageBox.Yes
+    )
+
+    class RegraFalsa:
+        def __init__(self, regra=None, parent=None):
+            pass
+
+        def exec(self):
+            return True
+
+        def dados(self):
+            return {
+                "nome": "Nova regra",
+                "tipo": "folga_semanal",
+                "ativo": True,
+                "parametros": {"dias": 2},
+                "filtros": {},
+            }
+
+    monkeypatch.setattr("ui.rules_view.RegraDialog", RegraFalsa)
+    funcionarios = FuncionariosView(contexto)
+    funcionarios.tabela.selectRow(0)
+    alvo = contexto.funcionarios.listar()[0]
+    funcionarios._remover()
+    assert alvo.id not in [item.id for item in contexto.funcionarios.listar()]
+    restricoes = RestricoesView(contexto)
+    restricoes._adicionar()
+    assert len(contexto.regras.listar()) == 1
+    contexto.historico.salvar("Ponto de teste")
+    contexto.funcionarios.atualizar(equipe["ana"], {"nome": "Ana Depois"})
+    dados = DadosView(contexto)
+    dados.tabela_historico.selectRow(0)
+    dados._voltar_historico()
+    assert contexto.funcionarios.obter(equipe["ana"]).nome == "Ana"
+    contexto.transfer.exportar()
+    contexto.funcionarios.atualizar(equipe["ana"], {"nome": "Ana Export"})
+    dados._importar_dados()
+    assert contexto.funcionarios.obter(equipe["ana"]).nome == "Ana"
+
+
+def test_alterar_pastas_pede_login(qapp, contexto, monkeypatch):
+    mensagens = []
+    vista = ConfiguracoesView(contexto, ao_notificar=mensagens.append)
+    chamados = []
+    monkeypatch.setattr(
+        "ui.settings_view.salvar_pastas", lambda *args: chamados.append(args)
+    )
+    monkeypatch.setattr(
+        "ui.auth.pedir_autenticacao", lambda *args, **kwargs: False
+    )
+    vista._alterar_pastas()
+    assert chamados == []
+
+    class DialogoFalso:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def exec(self):
+            return True
+
+        def pastas(self):
+            return ("/novo/dados", "/novo/transfer")
+
+    monkeypatch.setattr(
+        "ui.auth.pedir_autenticacao", lambda *args, **kwargs: True
+    )
+    monkeypatch.setattr(
+        "ui.settings_view.AlterarPastasDialog", DialogoFalso
+    )
+    vista._alterar_pastas()
+    assert chamados == [("/novo/dados", "/novo/transfer")]
+    assert any("reinicie" in texto for texto in mensagens)
+
+
+def test_dialogo_alterar_pastas(qapp, contexto):
+    dialogo = AlterarPastasDialog(
+        contexto.diretorio_dados, contexto.diretorio_transferencia
+    )
+    assert dialogo.campo_dados.text() == str(contexto.diretorio_dados)
+    assert dialogo.campo_transferencia.text() == str(
+        contexto.diretorio_transferencia
+    )
+    dialogo.campo_dados.setText("/tmp/novos-dados")
+    dialogo.campo_transferencia.setText("/tmp/nova-transfer")
+    assert dialogo.pastas() == ("/tmp/novos-dados", "/tmp/nova-transfer")
 
 
 def test_configuracoes_no_fundo_da_barra(qapp, contexto):

@@ -21,6 +21,27 @@ def test_tamanhos_do_icone():
         assert caminho.exists(), caminho
 
 
-def test_diretorios_padrao():
+def test_diretorios_padrao(tmp_path, monkeypatch):
+    monkeypatch.setattr("core.paths.diretorio_usuario", lambda: tmp_path)
+    monkeypatch.delenv("SOET_DATA_DIR", raising=False)
+    monkeypatch.delenv("SOET_TRANSFER_DIR", raising=False)
     assert diretorio_dados().name == "data"
     assert diretorio_transferencia().name == "data_configs_model"
+
+
+def test_pastas_salvas_alteram_destino(tmp_path, monkeypatch):
+    from core import paths
+
+    monkeypatch.setattr(paths, "diretorio_usuario", lambda: tmp_path)
+    monkeypatch.delenv("SOET_DATA_DIR", raising=False)
+    monkeypatch.delenv("SOET_TRANSFER_DIR", raising=False)
+    paths.salvar_pastas(tmp_path / "outros-dados", tmp_path / "outra-transfer")
+    assert paths.diretorio_dados() == tmp_path / "outros-dados"
+    assert paths.diretorio_transferencia() == tmp_path / "outra-transfer"
+    salvas = paths.pastas_salvas()
+    assert salvas["dados"] == str(tmp_path / "outros-dados")
+    assert salvas["transferencia"] == str(tmp_path / "outra-transfer")
+    monkeypatch.setenv("SOET_DATA_DIR", str(tmp_path / "pasta-env"))
+    assert paths.diretorio_dados() == tmp_path / "pasta-env"
+    monkeypatch.delenv("SOET_DATA_DIR")
+    assert paths.diretorio_dados() == tmp_path / "outros-dados"

@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QFileDialog,
     QHBoxLayout,
     QLineEdit,
     QRadioButton,
@@ -160,6 +161,68 @@ class ExportarSemanaDialog(QDialog):
 
     def semana(self):
         return self.combo.currentData()
+
+
+class AlterarPastasDialog(QDialog):
+    def __init__(self, diretorio_dados, diretorio_transferencia, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Alterar pastas")
+        self.setMinimumWidth(540)
+        layout = QVBoxLayout(self)
+        layout.setSpacing(10)
+        layout.addWidget(rotulo("Onde o SOET salva as coisas", "titulo"))
+        layout.addWidget(rotulo("Pasta de dados (JSON):", "muted"))
+        self.campo_dados = QLineEdit(str(diretorio_dados))
+        linha_dados = QHBoxLayout()
+        linha_dados.setSpacing(8)
+        linha_dados.addWidget(self.campo_dados, 1)
+        procurar_dados = botao("Procurar", "ghost")
+        aplicar_icone(procurar_dados, "folder")
+        procurar_dados.clicked.connect(
+            lambda: self._procurar(self.campo_dados)
+        )
+        linha_dados.addWidget(procurar_dados)
+        layout.addLayout(linha_dados)
+        layout.addWidget(
+            rotulo("Pasta de transferência (data_configs_model):", "muted")
+        )
+        self.campo_transferencia = QLineEdit(str(diretorio_transferencia))
+        linha_transferencia = QHBoxLayout()
+        linha_transferencia.setSpacing(8)
+        linha_transferencia.addWidget(self.campo_transferencia, 1)
+        procurar_transferencia = botao("Procurar", "ghost")
+        aplicar_icone(procurar_transferencia, "folder")
+        procurar_transferencia.clicked.connect(
+            lambda: self._procurar(self.campo_transferencia)
+        )
+        linha_transferencia.addWidget(procurar_transferencia)
+        layout.addLayout(linha_transferencia)
+        layout.addWidget(
+            rotulo(
+                "As novas pastas são aplicadas ao reiniciar o SOET.",
+                "muted",
+            )
+        )
+        botoes = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        botoes.button(QDialogButtonBox.Ok).setText("Salvar")
+        aplicar_icone(botoes.button(QDialogButtonBox.Ok), "save")
+        botoes.button(QDialogButtonBox.Cancel).setText("Cancelar")
+        botoes.accepted.connect(self.accept)
+        botoes.rejected.connect(self.reject)
+        layout.addWidget(botoes)
+
+    def _procurar(self, campo):
+        caminho = QFileDialog.getExistingDirectory(
+            self, "Escolher pasta", campo.text()
+        )
+        if caminho:
+            campo.setText(caminho)
+
+    def pastas(self):
+        return (
+            self.campo_dados.text().strip(),
+            self.campo_transferencia.text().strip(),
+        )
 
 
 class EscolherModeloDialog(QDialog):

@@ -2,6 +2,8 @@ import os
 import sys
 from pathlib import Path
 
+from core.json_file import ler_json, salvar_json
+
 NOME_APP = "SOET"
 VERSAO_APP = "1.0.0"
 
@@ -43,10 +45,27 @@ def diretorio_usuario():
     return raiz / NOME_APP
 
 
+def pastas_salvas():
+    dados = ler_json(diretorio_usuario() / "pastas.json", None)
+    return dados if isinstance(dados, dict) else {}
+
+
+def salvar_pastas(dados=None, transferencia=None):
+    atuais = pastas_salvas()
+    if dados:
+        atuais["dados"] = str(Path(dados).expanduser())
+    if transferencia:
+        atuais["transferencia"] = str(Path(transferencia).expanduser())
+    salvar_json(diretorio_usuario() / "pastas.json", atuais)
+
+
 def diretorio_dados():
     personalizado = os.environ.get("SOET_DATA_DIR")
     if personalizado:
         return Path(personalizado).expanduser()
+    salvo = pastas_salvas().get("dados")
+    if salvo:
+        return Path(str(salvo)).expanduser()
     return diretorio_usuario() / "data"
 
 
@@ -54,6 +73,9 @@ def diretorio_transferencia():
     personalizado = os.environ.get("SOET_TRANSFER_DIR")
     if personalizado:
         return Path(personalizado).expanduser()
+    salvo = pastas_salvas().get("transferencia")
+    if salvo:
+        return Path(str(salvo)).expanduser()
     if base_escritavel():
         return diretorio_base() / "data_configs_model"
     return Path.home() / "data_configs_model"

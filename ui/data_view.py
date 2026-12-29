@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 
 from core.excel_exporter import ExportadorExcel
 from core.models import MESES_NOMES
+from ui import auth
 from ui.icons import aplicar_icone
 from ui.widgets import botao, cartao, rotulo
 
@@ -242,6 +243,8 @@ class DadosView(QWidget):
         if not disponiveis:
             self.ao_notificar(f"Pasta vazia: {self.contexto.diretorio_transferencia}")
             return
+        if not auth.pedir_autenticacao(self.contexto, self):
+            return
         resposta = QMessageBox.question(
             self,
             "SOET",
@@ -269,6 +272,8 @@ class DadosView(QWidget):
         identificador = item.data(Qt.UserRole) if item is not None else None
         if not identificador:
             self.ao_notificar("Selecione um ponto no histórico")
+            return
+        if not auth.pedir_autenticacao(self.contexto, self):
             return
         if not self._confirmar("Deseja voltar para um ponto antigo?"):
             return

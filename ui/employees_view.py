@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.models import DIAS_SIGLAS, SEXOS
+from ui import auth
 from ui.icons import aplicar_icone
 from ui.theme import PALETA
 from ui.widgets import botao, cartao, rotulo
@@ -421,6 +422,8 @@ class FuncionariosView(QWidget):
             return
         funcionario = self.contexto.funcionarios.obter(funcionario_id)
         if funcionario is None:
+            return
+        if not auth.pedir_autenticacao(self.contexto, self):
             return
         resposta = QMessageBox.question(
             self,

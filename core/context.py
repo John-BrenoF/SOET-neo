@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from core.auth import ContaStore
 from core.config_store import ConfigStore
 from core.employees_store import FuncionarioStore
 from core.history_store import HistoricoStore
@@ -26,6 +27,7 @@ class AppContext:
         self.escala = EscalaStore(dados / "escala.json")
         self.regras = RegraStore(dados / "regras.json")
         self.config = ConfigStore(dados / "config.json")
+        self.conta = ContaStore(dados / "conta.json")
         self.historico = HistoricoStore(dados)
         self.funcionarios.ordem = self.config.ordenacao()
         self.builder = EscalaBuilder(self.funcionarios, self.modelos, self.escala, self.config)

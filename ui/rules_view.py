@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.models import MESES_NOMES, TIPOS_REGRA
+from ui import auth
 from ui.icons import aplicar_icone
 from core.rules_engine import RegrasEngine
 from core.rules_store import validar_regra
@@ -230,6 +231,8 @@ class RestricoesView(QWidget):
         return item.data(Qt.UserRole) if item is not None else None
 
     def _adicionar(self):
+        if not auth.pedir_autenticacao(self.contexto, self):
+            return
         dialogo = RegraDialog(parent=self)
         if not dialogo.exec():
             return
@@ -245,6 +248,8 @@ class RestricoesView(QWidget):
             return
         regra = self.contexto.regras.obter(regra_id)
         if regra is None:
+            return
+        if not auth.pedir_autenticacao(self.contexto, self):
             return
         dialogo = RegraDialog(regra, parent=self)
         if not dialogo.exec():

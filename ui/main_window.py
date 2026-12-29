@@ -104,7 +104,7 @@ class MainWindow(QMainWindow):
 
         self.paginas = QStackedWidget()
         self.agenda = AgendaView(contexto)
-        self.modelos = ModelosView(contexto)
+        self.modelos = ModelosView(contexto, ao_notificar=self._notificar)
         self.funcionarios = FuncionariosView(contexto, ao_notificar=self._notificar)
         self.restricoes = RestricoesView(contexto, ao_notificar=self._notificar)
         self.notificacoes = NotificacoesView(contexto)

@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QMessageBox,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -12,15 +13,16 @@ from PySide6.QtWidgets import (
 )
 
 from core.models import DIAS_SIGLAS, SIGLAS_MODELO
-from ui.icons import icone
+from ui.icons import aplicar_icone, icone
 from ui.theme import PALETA
 from ui.widgets import botao, cartao, rotulo
 
 
 class ModelosView(QWidget):
-    def __init__(self, contexto, parent=None):
+    def __init__(self, contexto, ao_notificar=None, parent=None):
         super().__init__(parent)
         self.contexto = contexto
+        self.ao_notificar = ao_notificar or (lambda texto: None)
         self.selecionado = SIGLAS_MODELO[0]
         self.blocos = {}
         self.contagens = {}
@@ -39,6 +41,10 @@ class ModelosView(QWidget):
                 "muted",
             )
         )
+        excluir = botao("Excluir modelo", "perigo")
+        excluir.clicked.connect(self._excluir_modelo)
+        self.botao_excluir = excluir
+        topo.addWidget(excluir)
         layout.addLayout(topo)
 
         linha_blocos = QHBoxLayout()
@@ -81,6 +87,26 @@ class ModelosView(QWidget):
     def atualizar_icones(self):
         for icone_bloco in self.icones_bloco.values():
             icone_bloco.setPixmap(icone("calendar", 26).pixmap(26, 26))
+        aplicar_icone(self.botao_excluir, "trash-2")
+
+    def _excluir_modelo(self):
+        sigla = self.selecionado
+        resposta = QMessageBox.question(
+            self,
+            "SOET",
+            f"Excluir o modelo {sigla.upper()}? O esquema salvo será apagado.",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+        if resposta != QMessageBox.Yes:
+            return
+        try:
+            self.contexto.modelos.remover(sigla)
+        except KeyError:
+            self.ao_notificar(f"Modelo {sigla.upper()} já está vazio")
+            return
+        self.refresh()
+        self.ao_notificar(f"Modelo {sigla.upper()} excluído")
 
     def selecionar(self, sigla):
         self.selecionado = sigla

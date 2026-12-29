@@ -108,6 +108,20 @@ def test_modelos_padrao_e_edicao(tmp_path):
         store.definir_dia("a", 7, [])
 
 
+def test_remover_modelo(tmp_path):
+    store = ModeloStore(tmp_path / "modelos.json")
+    store.definir_dia("a", 0, ["f1", "f2"])
+    store.definir_dia("b", 1, ["f3"])
+    store.remover("a")
+    assert store.obter("a").dias == [[] for _ in range(7)]
+    assert store.obter("b").dias[1] == ["f3"]
+    assert "a" not in ler_json(store.caminho, {})
+    with pytest.raises(KeyError):
+        store.remover("a")
+    with pytest.raises(ValueError):
+        store.remover("z")
+
+
 def test_modelo_dict_roundtrip():
     modelo = ModeloSemana.de_dict("a", {"dias": [["f1"], [], [], [], [], [], []]})
     assert modelo.para_dict() == {

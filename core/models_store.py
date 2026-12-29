@@ -33,6 +33,15 @@ class ModeloStore:
         dados[modelo.sigla] = modelo.para_dict()
         salvar_json(self.caminho, dados)
 
+    def remover(self, sigla):
+        self.validar_sigla(sigla)
+        dados = ler_json(self.caminho, None)
+        dados = dados if isinstance(dados, dict) else {}
+        if sigla not in dados:
+            raise KeyError(f"Modelo não encontrado: {sigla}")
+        del dados[sigla]
+        salvar_json(self.caminho, dados)
+
     @staticmethod
     def validar_sigla(sigla):
         if sigla not in SIGLAS_MODELO:

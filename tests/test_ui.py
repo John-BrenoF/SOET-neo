@@ -457,6 +457,34 @@ def test_modelos_view_blocos(qapp, contexto, equipe):
     assert vista.tabela.item(0, 0).text() == "F"
 
 
+def test_excluir_modelo(qapp, contexto, equipe, monkeypatch):
+    mensagens = []
+    vista = ModelosView(contexto, ao_notificar=mensagens.append)
+    assert not vista.botao_excluir.icon().isNull()
+    funcionario_id = vista.funcionarios_visiveis[0].id
+    contexto.modelos.definir_dia("a", 0, [funcionario_id])
+    vista.refresh()
+    assert vista.tabela.item(0, 0).text() == "T"
+    respostas = []
+    monkeypatch.setattr(
+        "ui.models_view.QMessageBox.question",
+        lambda *args, **kwargs: respostas.append(1) or QMessageBox.No,
+    )
+    vista.botao_excluir.click()
+    assert respostas
+    assert contexto.modelos.obter("a").dias[0] == [funcionario_id]
+    monkeypatch.setattr(
+        "ui.models_view.QMessageBox.question",
+        lambda *args, **kwargs: QMessageBox.Yes,
+    )
+    vista.botao_excluir.click()
+    assert contexto.modelos.obter("a").dias == [[] for _ in range(7)]
+    assert vista.tabela.item(0, 0).text() == "F"
+    assert any("excluído" in texto for texto in mensagens)
+    vista.botao_excluir.click()
+    assert any("já está vazio" in texto for texto in mensagens)
+
+
 def test_notificacoes_view(qapp, contexto, equipe):
     vista = NotificacoesView(contexto)
     assert vista.tabela.rowCount() == 0

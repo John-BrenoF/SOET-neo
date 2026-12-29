@@ -4,12 +4,14 @@ from datetime import date, timedelta
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
     QHBoxLayout,
     QLineEdit,
+    QRadioButton,
     QScrollArea,
     QTableWidget,
     QTableWidgetItem,
@@ -17,7 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from core.models import DIAS_NOMES, MESES_NOMES
+from core.models import DIAS_NOMES, MESES_NOMES, SIGLAS_MODELO
 from ui.theme import PALETA
 from ui.widgets import botao, rotulo
 
@@ -153,6 +155,43 @@ class ExportarSemanaDialog(QDialog):
 
     def semana(self):
         return self.combo.currentData()
+
+
+class EscolherModeloDialog(QDialog):
+    def __init__(self, pergunta, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("SOET")
+        self.setMinimumWidth(360)
+        layout = QVBoxLayout(self)
+        layout.setSpacing(10)
+        layout.addWidget(rotulo(pergunta, "titulo"))
+        self._grupo = QButtonGroup(self)
+        self._grupo.setExclusive(True)
+        self._radios = {}
+        for indice, sigla in enumerate(SIGLAS_MODELO):
+            opcao = QRadioButton(f"Modelo {sigla.upper()}")
+            opcao.setProperty("modelo", sigla)
+            if indice == 0:
+                opcao.setChecked(True)
+            self._grupo.addButton(opcao)
+            self._radios[sigla] = opcao
+            layout.addWidget(opcao)
+        botoes = QHBoxLayout()
+        cancelar = botao("Cancelar", "subtle")
+        cancelar.clicked.connect(self.reject)
+        confirmar = botao("Confirmar", "primario")
+        confirmar.setDefault(True)
+        confirmar.clicked.connect(self.accept)
+        botoes.addWidget(cancelar)
+        botoes.addStretch(1)
+        botoes.addWidget(confirmar)
+        layout.addLayout(botoes)
+
+    def sigla(self):
+        for opcao in self._grupo.buttons():
+            if opcao.isChecked():
+                return opcao.property("modelo")
+        return None
 
 
 class EsquemaFuncionarioDialog(QDialog):

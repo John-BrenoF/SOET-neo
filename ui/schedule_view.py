@@ -27,7 +27,13 @@ from PySide6.QtWidgets import (
 
 from core.excel_exporter import ExportadorExcel
 from core.models import DIAS_SIGLAS, MESES_NOMES, PADRAO_DATA_FIM, SIGLAS_MODELO
-from ui.dialogs import DiaDialog, EsquemaFuncionarioDialog, ExportarSemanaDialog, GerarEscalaDialog
+from ui.dialogs import (
+    DiaDialog,
+    EscolherModeloDialog,
+    EsquemaFuncionarioDialog,
+    ExportarSemanaDialog,
+    GerarEscalaDialog,
+)
 from ui.icons import aplicar_icone
 from ui.theme import PALETA
 from ui.widgets import botao, cartao, rotulo
@@ -87,6 +93,10 @@ class AgendaView(QWidget):
         self.botao_gerar.clicked.connect(self._gerar)
         topo.addWidget(self.botao_gerar)
 
+        self.botao_aplicar = botao("Aplicar um modelo", "ghost")
+        self.botao_aplicar.clicked.connect(self._aplicar_modelo)
+        topo.addWidget(self.botao_aplicar)
+
         self.botao_salvar = botao("Salvar semana", "ghost")
         self.botao_salvar.clicked.connect(self._salvar_semana)
         topo.addWidget(self.botao_salvar)
@@ -109,6 +119,9 @@ class AgendaView(QWidget):
 
         self.rotulo_semana = rotulo("", "secao")
         navegacao.addWidget(self.rotulo_semana)
+
+        self.rotulo_modelo_semana = rotulo("", "muted")
+        navegacao.addWidget(self.rotulo_modelo_semana)
 
         self.botao_sem_prox = botao("▶", "ghost")
         self.botao_sem_prox.setFixedWidth(40)
@@ -219,6 +232,7 @@ class AgendaView(QWidget):
             )
         self.botao_sem_ant.setEnabled(self.semana > self._limite_inicial())
         self.botao_sem_prox.setEnabled(self.semana < self._limite_final())
+        self.rotulo_modelo_semana.setText(self._estado_semana())
         self._atualizar_tabela()
         self._atualizar_ano()
         self._atualizar_combo_esquema()
@@ -555,6 +569,7 @@ class AgendaView(QWidget):
             return
         self._atualizar_tabela()
         self._atualizar_ano()
+        self.rotulo_modelo_semana.setText(self._estado_semana())
         self.mensagem.emit(
             f"{funcionario.nome}: {situacao} em {dia.strftime('%d/%m/%Y')}"
         )
@@ -647,13 +662,76 @@ class AgendaView(QWidget):
     def _salvar_semana(self):
         inicio = self.semana
         fim = min(inicio + timedelta(days=6), PADRAO_DATA_FIM)
+        sigla = self._pedir_modelo("Qual é esse modelo? A, B, C ou D")
+        if sigla is None:
+            return
         if not self._confirmar("Tem certeza?"):
+            return
+        try:
+            self._gravar_modelo_da_semana(inicio, sigla)
+        except ValueError as erro:
+            self.mensagem.emit(str(erro))
             return
         texto = (
             f"Semana {inicio.strftime('%d/%m/%Y')} a {fim.strftime('%d/%m/%Y')}"
+            f" · modelo {sigla.upper()}"
         )
         self.contexto.historico.salvar(texto)
+        self.atualizar()
         self.mensagem.emit(f"Ponto salvo: {texto}")
+
+    def _pedir_modelo(self, pergunta):
+        dialogo = EscolherModeloDialog(pergunta, parent=self)
+        if not dialogo.exec():
+            return None
+        return dialogo.sigla()
+
+    def _gravar_modelo_da_semana(self, inicio, sigla):
+        for posicao in range(7):
+            dia = inicio + timedelta(days=posicao)
+            if dia > PADRAO_DATA_FIM:
+                break
+            resolvido = self.builder.resolver_dia(dia)
+            self.contexto.modelos.definir_dia(
+                sigla, posicao, resolvido if resolvido is not None else []
+            )
+            if dia >= self.builder.data_inicio:
+                self.contexto.escala.limpar_dia(dia)
+        self.contexto.escala.definir_modelo_semana(inicio, sigla)
+
+    def _aplicar_modelo(self):
+        inicio = self.semana
+        sigla = self._pedir_modelo("Aplicar um modelo nesta semana")
+        if sigla is None:
+            return
+        try:
+            for posicao in range(7):
+                dia = inicio + timedelta(days=posicao)
+                if dia < self.builder.data_inicio or dia > PADRAO_DATA_FIM:
+                    continue
+                self.builder.usar_modelo_da_semana(dia)
+            self.builder.definir_modelo_semana(inicio, sigla)
+        except ValueError as erro:
+            self.mensagem.emit(str(erro))
+            return
+        fim = min(inicio + timedelta(days=6), PADRAO_DATA_FIM)
+        self.atualizar()
+        self.mensagem.emit(
+            f"Modelo {sigla.upper()} aplicado na semana de "
+            f"{inicio.strftime('%d/%m/%Y')} a {fim.strftime('%d/%m/%Y')}"
+        )
+
+    def _estado_semana(self):
+        sigla = self.contexto.escala.modelo_da_semana(self.semana)
+        if sigla:
+            return f"mod {sigla.upper()}"
+        for posicao in range(7):
+            dia = self.semana + timedelta(days=posicao)
+            if dia > PADRAO_DATA_FIM:
+                break
+            if self.contexto.escala.obter_dia(dia) is not None:
+                return "livre"
+        return "vazia"
 
     def _confirmar(self, texto):
         return (

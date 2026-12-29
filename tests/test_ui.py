@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFrame, QLabel, QWidget
 
 from ui.about_view import SobreView
 from ui.data_view import DadosView
-from ui.dialogs import EsquemaFuncionarioDialog, ExportarSemanaDialog
+from ui.dialogs import EscolherModeloDialog, EsquemaFuncionarioDialog, ExportarSemanaDialog
 from ui.employees_view import FuncionarioDialog, FuncionariosView
 from ui.main_window import MainWindow
 from ui.models_view import ModelosView
@@ -133,18 +133,81 @@ def test_salvar_semana(qapp, contexto, equipe, monkeypatch):
         "_confirmar",
         lambda self, texto: confirmacoes.append(texto) or True,
     )
+    monkeypatch.setattr(AgendaView, "_pedir_modelo", lambda self, pergunta: "b")
     mensagens = []
     vista.mensagem.connect(mensagens.append)
     vista._salvar_semana()
     assert confirmacoes == ["Tem certeza?"]
     pontos = contexto.historico.listar()
     assert len(pontos) == 1
-    assert pontos[0]["rotulo"] == "Semana 14/12/2026 a 20/12/2026"
+    assert pontos[0]["rotulo"] == "Semana 14/12/2026 a 20/12/2026 · modelo B"
+    assert contexto.escala.modelo_da_semana(date(2026, 12, 14)) == "b"
     assert any("Ponto salvo" in texto for texto in mensagens)
+    assert vista.rotulo_modelo_semana.text() == "mod B"
     monkeypatch.setattr(AgendaView, "_confirmar", lambda self, texto: False)
     vista._semana_proxima()
     vista._salvar_semana()
     assert len(contexto.historico.listar()) == 1
+    monkeypatch.setattr(AgendaView, "_confirmar", lambda self, texto: True)
+    monkeypatch.setattr(AgendaView, "_pedir_modelo", lambda self, pergunta: None)
+    vista._salvar_semana()
+    assert len(contexto.historico.listar()) == 1
+
+
+def test_salvar_semana_vira_o_modelo(qapp, contexto, equipe, monkeypatch):
+    contexto.builder.gerar_intervalo(date(2026, 12, 14), date(2026, 12, 20), ["a"])
+    contexto.escala.definir_dia(date(2026, 12, 14), [equipe["ana"]])
+    contexto.escala.definir_dia(date(2026, 12, 19), [equipe["bia"]])
+    vista = criar_agenda(contexto, qapp)
+    monkeypatch.setattr(AgendaView, "_confirmar", lambda self, texto: True)
+    monkeypatch.setattr(AgendaView, "_pedir_modelo", lambda self, pergunta: "c")
+    vista._salvar_semana()
+    modelo = contexto.modelos.obter("c")
+    assert modelo.dias[0] == [equipe["ana"]]
+    assert modelo.dias[4] == []
+    assert modelo.dias[5] == [equipe["bia"]]
+    assert modelo.dias[1] == []
+    assert contexto.escala.obter_dia(date(2026, 12, 14)) is None
+    assert contexto.escala.modelo_da_semana(date(2026, 12, 14)) == "c"
+    assert vista.builder.resolver_dia(date(2026, 12, 19)) == [equipe["bia"]]
+
+
+def test_dialogo_escolher_modelo(qapp):
+    dialogo = EscolherModeloDialog("Qual é esse modelo? A, B, C ou D")
+    assert dialogo.sigla() == "a"
+    dialogo._radios["c"].setChecked(True)
+    assert dialogo.sigla() == "c"
+
+
+def test_aplicar_modelo_na_semana(qapp, contexto, equipe, monkeypatch):
+    contexto.escala.definir_dia(date(2026, 12, 14), [equipe["ana"]])
+    contexto.escala.definir_dia(date(2026, 12, 15), [equipe["bia"]])
+    contexto.modelos.definir_dia("d", 0, [equipe["john"]])
+    vista = criar_agenda(contexto, qapp)
+    monkeypatch.setattr(AgendaView, "_pedir_modelo", lambda self, pergunta: "d")
+    mensagens = []
+    vista.mensagem.connect(mensagens.append)
+    vista._aplicar_modelo()
+    assert contexto.escala.modelo_da_semana(date(2026, 12, 14)) == "d"
+    assert contexto.escala.obter_dia(date(2026, 12, 14)) is None
+    assert contexto.escala.obter_dia(date(2026, 12, 15)) is None
+    assert vista.builder.resolver_dia(date(2026, 12, 14)) == [equipe["john"]]
+    assert vista.rotulo_modelo_semana.text() == "mod D"
+    assert any("Modelo D aplicado" in texto for texto in mensagens)
+    monkeypatch.setattr(AgendaView, "_pedir_modelo", lambda self, pergunta: None)
+    vista._aplicar_modelo()
+    assert len(mensagens) == 1
+
+
+def test_rotulo_estado_semana(qapp, contexto, equipe):
+    vista = criar_agenda(contexto, qapp)
+    assert vista.rotulo_modelo_semana.text() == "vazia"
+    contexto.escala.definir_dia(date(2026, 12, 14), [equipe["ana"]])
+    vista.atualizar()
+    assert vista.rotulo_modelo_semana.text() == "livre"
+    contexto.escala.definir_modelo_semana(date(2026, 12, 14), "a")
+    vista.atualizar()
+    assert vista.rotulo_modelo_semana.text() == "mod A"
 
 
 def test_agenda_clique_altera_funcionario(qapp, contexto, equipe):

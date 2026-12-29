@@ -1,9 +1,10 @@
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
     QLineEdit,
     QMessageBox,
+    QProgressBar,
     QVBoxLayout,
 )
 
@@ -12,10 +13,36 @@ from ui.theme import PALETA
 from ui.widgets import botao, rotulo
 
 
+class VerificacaoConta(QThread):
+    concluido = Signal(object)
+
+    def __init__(self, funcao, parent=None):
+        super().__init__(parent)
+        self.funcao = funcao
+
+    def run(self):
+        try:
+            resultado = self.funcao()
+        except ValueError as erro:
+            resultado = erro
+        self.concluido.emit(resultado)
+
+
+def _barra_carregamento():
+    barra = QProgressBar()
+    barra.setRange(0, 0)
+    barra.setTextVisible(False)
+    barra.setFixedHeight(6)
+    barra.hide()
+    return barra
+
+
 class EntrarDialog(QDialog):
     def __init__(self, contexto, parent=None):
         super().__init__(parent)
         self.contexto = contexto
+        self._verificando = False
+        self._thread = None
         self.setWindowTitle("Validar conta")
         self.setMinimumWidth(360)
         layout = QVBoxLayout(self)
@@ -31,6 +58,8 @@ class EntrarDialog(QDialog):
         self.campo_senha.returnPressed.connect(self._aceitar)
         layout.addWidget(self.campo_usuario)
         layout.addWidget(self.campo_senha)
+        self.progresso = _barra_carregamento()
+        layout.addWidget(self.progresso)
         self.rotulo_erro = rotulo("", "muted")
         self.rotulo_erro.setStyleSheet(f"color: {PALETA['ERRO']};")
         layout.addWidget(self.rotulo_erro)
@@ -38,6 +67,7 @@ class EntrarDialog(QDialog):
         linha.setSpacing(8)
         cancelar = botao("Cancelar", "subtle")
         cancelar.clicked.connect(self.reject)
+        self.botao_cancelar = cancelar
         entrar = botao("Entrar", "primario")
         aplicar_icone(entrar, "user")
         entrar.setDefault(True)
@@ -49,33 +79,52 @@ class EntrarDialog(QDialog):
         layout.addLayout(linha)
 
     def _aceitar(self):
+        if self._verificando:
+            return
+        self._verificando = True
         self.botao_entrar.setEnabled(False)
         self.botao_entrar.setText("Verificando...")
+        self.botao_cancelar.setEnabled(False)
         self.campo_usuario.setEnabled(False)
         self.campo_senha.setEnabled(False)
-        self.rotulo_erro.setText("Aguardando a verificação da senha")
-        QTimer.singleShot(0, self._verificar)
-
-    def _verificar(self):
-        ok = self.contexto.conta.verificar(
-            self.campo_usuario.text(), self.campo_senha.text()
+        self.rotulo_erro.setText("Verificando a senha...")
+        self.progresso.show()
+        usuario = self.campo_usuario.text()
+        senha = self.campo_senha.text()
+        self._thread = VerificacaoConta(
+            lambda: self.contexto.conta.verificar(usuario, senha), self
         )
+        self._thread.concluido.connect(self._ao_concluir)
+        self._thread.start()
+
+    def _ao_concluir(self, ok):
+        self.progresso.hide()
+        self._verificando = False
+        self._thread = None
         if ok:
             self.accept()
             return
         self.botao_entrar.setEnabled(True)
         self.botao_entrar.setText("Entrar")
+        self.botao_cancelar.setEnabled(True)
         self.campo_usuario.setEnabled(True)
         self.campo_senha.setEnabled(True)
         self.campo_senha.clear()
         self.campo_senha.setFocus()
         self.rotulo_erro.setText("Nome ou senha incorretos.")
 
+    def reject(self):
+        if self._verificando:
+            return
+        super().reject()
+
 
 class TrocarSenhaDialog(QDialog):
     def __init__(self, contexto, parent=None):
         super().__init__(parent)
         self.contexto = contexto
+        self._verificando = False
+        self._thread = None
         self.setWindowTitle("Alterar senha")
         self.setMinimumWidth(360)
         layout = QVBoxLayout(self)
@@ -94,6 +143,8 @@ class TrocarSenhaDialog(QDialog):
         layout.addWidget(self.campo_atual)
         layout.addWidget(self.campo_nova)
         layout.addWidget(self.campo_confirmar)
+        self.progresso = _barra_carregamento()
+        layout.addWidget(self.progresso)
         self.rotulo_erro = rotulo("", "muted")
         self.rotulo_erro.setStyleSheet(f"color: {PALETA['ERRO']};")
         layout.addWidget(self.rotulo_erro)
@@ -101,6 +152,7 @@ class TrocarSenhaDialog(QDialog):
         botoes.setSpacing(8)
         cancelar = botao("Cancelar", "subtle")
         cancelar.clicked.connect(self.reject)
+        self.botao_cancelar = cancelar
         salvar = botao("Salvar", "primario")
         aplicar_icone(salvar, "save")
         salvar.setDefault(True)
@@ -119,25 +171,46 @@ class TrocarSenhaDialog(QDialog):
         if nova != self.campo_confirmar.text():
             self.rotulo_erro.setText("A nova senha não confere.")
             return
+        if self._verificando:
+            return
+        self._verificando = True
         self.botao_salvar.setEnabled(False)
         self.botao_salvar.setText("Verificando...")
-        QTimer.singleShot(0, self._verificar)
+        self.botao_cancelar.setEnabled(False)
+        self.campo_atual.setEnabled(False)
+        self.campo_nova.setEnabled(False)
+        self.campo_confirmar.setEnabled(False)
+        self.progresso.show()
+        atual = self.campo_atual.text()
+        self._thread = VerificacaoConta(
+            lambda: self.contexto.conta.alterar_senha(atual, nova), self
+        )
+        self._thread.concluido.connect(self._ao_concluir)
+        self._thread.start()
 
-    def _verificar(self):
-        try:
-            self.contexto.conta.alterar_senha(
-                self.campo_atual.text(), self.campo_nova.text()
-            )
-        except ValueError as erro:
-            self.botao_salvar.setEnabled(True)
-            self.botao_salvar.setText("Salvar")
-            self.rotulo_erro.setText(str(erro))
-            self.campo_atual.clear()
-            self.campo_nova.clear()
-            self.campo_confirmar.clear()
-            self.campo_atual.setFocus()
+    def _ao_concluir(self, resultado):
+        self.progresso.hide()
+        self._verificando = False
+        self._thread = None
+        if not isinstance(resultado, ValueError):
+            self.accept()
             return
-        self.accept()
+        self.botao_salvar.setEnabled(True)
+        self.botao_salvar.setText("Salvar")
+        self.botao_cancelar.setEnabled(True)
+        self.campo_atual.setEnabled(True)
+        self.campo_nova.setEnabled(True)
+        self.campo_confirmar.setEnabled(True)
+        self.rotulo_erro.setText(str(resultado))
+        self.campo_atual.clear()
+        self.campo_nova.clear()
+        self.campo_confirmar.clear()
+        self.campo_atual.setFocus()
+
+    def reject(self):
+        if self._verificando:
+            return
+        super().reject()
 
 
 def pedir_autenticacao(contexto, parent=None):

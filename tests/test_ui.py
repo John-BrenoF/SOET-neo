@@ -1,4 +1,5 @@
 import os
+import time
 from datetime import date
 
 from PySide6.QtCore import QPoint, Qt
@@ -718,24 +719,70 @@ def test_criar_conta_offline(qapp, contexto, monkeypatch):
     assert "joao" in vista.rotulo_conta.text()
 
 
+def _esperar_barra(dialogo, limite=8.0):
+    inicio = time.time()
+    while not dialogo.progresso.isHidden() and time.time() - inicio < limite:
+        QTest.qWait(20)
+    assert dialogo.progresso.isHidden()
+
+
 def test_dialogo_entrada_valida_senha(qapp, contexto, monkeypatch):
     sleeps = []
     monkeypatch.setattr("core.auth.time.sleep", sleeps.append)
+    monkeypatch.setattr("core.auth.ITERACOES", 1000)
     contexto.conta.criar("joao", "senha-secreta")
     dialogo = EntrarDialog(contexto)
     assert dialogo.campo_usuario.text() == "joao"
+    assert dialogo.progresso.isHidden()
     dialogo.campo_senha.setText("errada")
     dialogo._aceitar()
-    QTest.qWait(50)
+    assert not dialogo.progresso.isHidden()
+    assert not dialogo.botao_entrar.isEnabled()
+    assert not dialogo.botao_cancelar.isEnabled()
+    assert not dialogo.campo_senha.isEnabled()
+    assert dialogo.botao_entrar.text() == "Verificando..."
+    _esperar_barra(dialogo)
     assert sleeps == [2.0]
     assert "incorretos" in dialogo.rotulo_erro.text()
     assert dialogo.botao_entrar.isEnabled()
+    assert dialogo.botao_cancelar.isEnabled()
     assert dialogo.result() != QDialog.Accepted
     dialogo.campo_senha.setText("senha-secreta")
     dialogo._aceitar()
-    QTest.qWait(50)
+    assert not dialogo.progresso.isHidden()
+    _esperar_barra(dialogo)
     assert sleeps == [2.0, 2.0]
     assert dialogo.result() == QDialog.Accepted
+
+
+def test_barra_de_carregamento_no_trocar_senha(qapp, contexto, monkeypatch):
+    sleeps = []
+    monkeypatch.setattr("core.auth.time.sleep", sleeps.append)
+    monkeypatch.setattr("core.auth.ITERACOES", 1000)
+    contexto.conta.criar("joao", "senha-antiga")
+    from ui.auth import TrocarSenhaDialog
+
+    dialogo = TrocarSenhaDialog(contexto)
+    dialogo.campo_nova.setText("")
+    dialogo._salvar()
+    assert "Informe a nova senha" in dialogo.rotulo_erro.text()
+    assert dialogo.progresso.isHidden()
+    dialogo.campo_atual.setText("senha-antiga")
+    dialogo.campo_nova.setText("senha-nova")
+    dialogo.campo_confirmar.setText("diferente")
+    dialogo._salvar()
+    assert "não confere" in dialogo.rotulo_erro.text()
+    assert dialogo.progresso.isHidden()
+    dialogo.campo_confirmar.setText("senha-nova")
+    dialogo._salvar()
+    assert not dialogo.progresso.isHidden()
+    assert not dialogo.botao_salvar.isEnabled()
+    assert dialogo.botao_salvar.text() == "Verificando..."
+    _esperar_barra(dialogo)
+    assert sleeps == [2.0]
+    assert dialogo.result() == QDialog.Accepted
+    assert contexto.conta.verificar("joao", "senha-nova")
+    assert sleeps == [2.0, 2.0]
 
 
 def test_acao_sem_conta_mostra_aviso(qapp, contexto, monkeypatch):

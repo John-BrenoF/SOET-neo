@@ -169,6 +169,8 @@ QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 QToolTip { background: @POPUP@; color: @TEXTO@; border: 1px solid @BORDA@; padding: 4px 6px; }
 QStatusBar { background: @SUPERFICIE@; color: @SUAVE@; border-top: 1px solid @BORDA_SUTIL@; }
 QMessageBox { background: @POPUP@; }
+QProgressBar { background: @CONTROLE@; border: 1px solid @BORDA@; border-radius: 4px; max-height: 6px; }
+QProgressBar::chunk { background: @REALCE@; border-radius: 4px; }
 QDialog { background: @FUNDO@; }
 QSpinBox::up-button, QSpinBox::down-button { width: 16px; background: transparent; border: none; }
 """

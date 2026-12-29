@@ -1,0 +1,68 @@
+name: build-windows
+
+on:
+  push:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: python -m pip install --upgrade pip; python -m pip install -r requirements.txt pytest pyinstaller pillow
+
+      - name: Rodar testes
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest -q
+
+      - name: Garantir icone do executavel
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'assets/icons/soet.ico')) {
+            New-Item -ItemType Directory -Force -Path 'assets/icons' | Out-Null
+            python -c "from PIL import Image; Image.open('assets/icons/256x256/soet-neo.png').convert('RGBA').save('assets/icons/soet.ico', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+          }
+
+      - name: Build com PyInstaller
+        shell: pwsh
+        run: |
+          $argumentos = @('--noconfirm', '--clean', '--onedir', '--windowed', '--name', 'SOET')
+          if (Test-Path 'assets/icons/soet.ico') { $argumentos += @('--icon', 'assets/icons/soet.ico') }
+          foreach ($pasta in @('assets', 'qss', 'themes', 'resources')) {
+            if (Test-Path $pasta) { $argumentos += @('--add-data', "$pasta;$pasta") }
+          }
+          $argumentos += 'main.py'
+          python -m PyInstaller @argumentos
+
+      - name: Conferir executavel e icone
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'dist/SOET/SOET.exe')) { throw 'SOET.exe nao foi gerado' }
+          if (Test-Path 'dist/SOET/_internal/assets') {
+            Copy-Item -Recurse -Force 'dist/SOET/_internal/assets' 'dist/SOET/assets'
+          }
+          if (-not (Test-Path 'dist/SOET/assets/logo.png')) { throw 'assets nao foram empacotados' }
+          if (-not (Test-Path 'dist/SOET/assets/icons_svg')) { throw 'icones svg nao foram empacotados' }
+
+      - name: Compactar para Windows
+        shell: pwsh
+        run: Compress-Archive -Path 'dist/SOET/*' -DestinationPath 'dist/SOET-windows.zip' -Force
+
+      - name: Publicar artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOET-windows
+          path: dist/SOET-windows.zip
+          if-no-files-found: error

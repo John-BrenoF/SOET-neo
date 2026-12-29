@@ -485,6 +485,66 @@ def test_excluir_modelo(qapp, contexto, equipe, monkeypatch):
     assert any("já está vazio" in texto for texto in mensagens)
 
 
+def test_notificacoes_github_abre_link(qapp, contexto, monkeypatch):
+    contexto.github.adicionar_novos(
+        [
+            {
+                "id": "release-1",
+                "tipo": "Lançamento",
+                "titulo": "Nova versão v2.0.0",
+                "url": "https://github.com/a/b/releases/tag/v2.0.0",
+                "data": "2026-12-29T18:00:51Z",
+            },
+            {
+                "id": "run-2",
+                "tipo": "Deploy",
+                "titulo": "build-windows #1 · success",
+                "url": "https://github.com/a/b/actions/runs/2",
+                "data": "2026-12-29T17:58:52Z",
+            },
+        ]
+    )
+    vista = NotificacoesView(contexto)
+    assert vista.tabela_github.rowCount() == 2
+    assert vista.tabela_github.item(0, 0).text() == "Lançamento"
+    assert "v2.0.0" in vista.tabela_github.item(0, 1).text()
+    assert vista.tabela_github.item(0, 2).text().startswith("29/12/2026")
+    assert "novidade" in vista.resumo_github.text()
+    abertas = []
+    monkeypatch.setattr(
+        "ui.notifications_view.QDesktopServices.openUrl",
+        lambda url: abertas.append(url.toString()),
+    )
+    vista.tabela_github.cellClicked.emit(0, 1)
+    assert abertas == ["https://github.com/a/b/releases/tag/v2.0.0"]
+    vista.tabela_github.cellClicked.emit(1, 1)
+    assert abertas[-1] == "https://github.com/a/b/actions/runs/2"
+    contexto.github.limpar()
+    vista.refresh()
+    assert vista.tabela_github.rowCount() == 0
+    assert "Nenhuma novidade" in vista.resumo_github.text()
+
+
+def test_mainwindow_recebe_novidades_github(qapp, contexto):
+    janela = MainWindow(contexto)
+    itens = [
+        {
+            "id": "run-5",
+            "tipo": "Deploy",
+            "titulo": "build-windows #5 · success",
+            "url": "https://github.com/a/b/actions/runs/5",
+            "data": "2026-12-29T18:00:51Z",
+        }
+    ]
+    janela._receber_github(itens)
+    assert contexto.github.listar()[0]["id"] == "run-5"
+    assert janela.notificacoes.tabela_github.rowCount() == 1
+    assert "GitHub" in janela.statusBar().currentMessage()
+    janela._receber_github(itens)
+    assert len(contexto.github.listar()) == 1
+    janela.close()
+
+
 def test_notificacoes_view(qapp, contexto, equipe):
     vista = NotificacoesView(contexto)
     assert vista.tabela.rowCount() == 0

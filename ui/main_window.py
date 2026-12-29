@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from core.github_updates import buscar_atualizacoes
 from core.paths import VERSAO_APP, caminho_icone
 from ui.about_view import SobreView
 from ui.data_view import DadosView
@@ -35,6 +36,19 @@ ITENS_NAVEGACAO = (
     ("Configurações", "configuracoes", "configs"),
     ("Sobre", "sobre", "sobre"),
 )
+
+
+INTERVALO_GITHUB_MS = 30 * 60 * 1000
+
+
+class VerificacaoGitHub(QThread):
+    concluido = Signal(list)
+
+    def run(self):
+        try:
+            self.concluido.emit(buscar_atualizacoes())
+        except Exception:
+            self.concluido.emit([])
 
 
 class MainWindow(QMainWindow):
@@ -139,6 +153,31 @@ class MainWindow(QMainWindow):
         self.botoes_nav[0].setChecked(True)
         self.agenda.ir_para_semana_atual()
         self.statusBar().showMessage("Pronto")
+        self._github_thread = None
+        self._github_timer = None
+
+    def iniciar_atualizacoes(self):
+        if self._github_timer is None:
+            self._github_timer = QTimer(self)
+            self._github_timer.setInterval(INTERVALO_GITHUB_MS)
+            self._github_timer.timeout.connect(self.verificar_github)
+            self._github_timer.start()
+        self.verificar_github()
+
+    def verificar_github(self):
+        if self._github_thread is not None and self._github_thread.isRunning():
+            return
+        self._github_thread = VerificacaoGitHub(self)
+        self._github_thread.concluido.connect(self._receber_github)
+        self._github_thread.start()
+
+    def _receber_github(self, itens):
+        novos = self.contexto.github.adicionar_novos(itens)
+        self.notificacoes.refresh_github()
+        if novos:
+            self._notificar(
+                f"{len(novos)} novidade(s) do GitHub; veja em Notificações"
+            )
 
     def trocar_pagina(self, indice):
         if indice == 0:

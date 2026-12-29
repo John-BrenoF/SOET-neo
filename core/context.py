@@ -3,6 +3,7 @@ from pathlib import Path
 from core.auth import ContaStore
 from core.config_store import ConfigStore
 from core.employees_store import FuncionarioStore
+from core.github_updates import AtualizacoesStore
 from core.history_store import HistoricoStore
 from core.models_store import ModeloStore
 from core.paths import diretorio_dados, diretorio_transferencia, preparar_diretorios
@@ -28,6 +29,7 @@ class AppContext:
         self.regras = RegraStore(dados / "regras.json")
         self.config = ConfigStore(dados / "config.json")
         self.conta = ContaStore(dados / "conta.json")
+        self.github = AtualizacoesStore(dados / "github_notificacoes.json")
         self.historico = HistoricoStore(dados)
         self.funcionarios.ordem = self.config.ordenacao()
         self.builder = EscalaBuilder(self.funcionarios, self.modelos, self.escala, self.config)

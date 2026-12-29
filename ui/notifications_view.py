@@ -1,4 +1,5 @@
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
@@ -9,6 +10,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from core.github_updates import formatar_data
 from core.notifications import NotificacoesEngine
 from ui.icons import aplicar_icone
 from ui.widgets import botao, cartao, rotulo
@@ -55,7 +57,60 @@ class NotificacoesView(QWidget):
         cabecalho.setSectionResizeMode(1, QHeaderView.Stretch)
         interna.addWidget(self.tabela)
         layout.addWidget(quadro, 1)
+
+        quadro_github = cartao()
+        interna_github = QVBoxLayout(quadro_github)
+        interna_github.setContentsMargins(14, 12, 14, 14)
+        interna_github.setSpacing(8)
+        topo_github = QHBoxLayout()
+        topo_github.setSpacing(8)
+        topo_github.addWidget(rotulo("GitHub", "secao"))
+        topo_github.addStretch(1)
+        self.resumo_github = rotulo("", "muted")
+        topo_github.addWidget(self.resumo_github)
+        interna_github.addLayout(topo_github)
+        self.tabela_github = QTableWidget(0, 3)
+        self.tabela_github.setHorizontalHeaderLabels(["Tipo", "Novidade", "Data"])
+        self.tabela_github.verticalHeader().setVisible(False)
+        self.tabela_github.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.tabela_github.setSelectionMode(QAbstractItemView.NoSelection)
+        self.tabela_github.setShowGrid(False)
+        self.tabela_github.cellClicked.connect(self._abrir_github)
+        cabecalho_github = self.tabela_github.horizontalHeader()
+        cabecalho_github.setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        cabecalho_github.setSectionResizeMode(1, QHeaderView.Stretch)
+        cabecalho_github.setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        self.tabela_github.setMaximumHeight(170)
+        interna_github.addWidget(self.tabela_github)
+        layout.addWidget(quadro_github)
         self.refresh()
+
+    def _abrir_github(self, linha, coluna):
+        item = self.tabela_github.item(linha, 1)
+        if item is None:
+            return
+        url = item.data(Qt.UserRole)
+        if url:
+            QDesktopServices.openUrl(QUrl(url))
+
+    def refresh_github(self):
+        itens = self.contexto.github.listar()
+        self.tabela_github.setRowCount(len(itens))
+        for linha, item in enumerate(itens):
+            self.tabela_github.setItem(
+                linha, 0, QTableWidgetItem(str(item.get("tipo") or ""))
+            )
+            celula = QTableWidgetItem(str(item.get("titulo") or ""))
+            celula.setData(Qt.UserRole, str(item.get("url") or ""))
+            celula.setToolTip(str(item.get("url") or ""))
+            self.tabela_github.setItem(linha, 1, celula)
+            self.tabela_github.setItem(
+                linha, 2, QTableWidgetItem(formatar_data(item.get("data")))
+            )
+        if itens:
+            self.resumo_github.setText(f"{len(itens)} novidade(s)")
+        else:
+            self.resumo_github.setText("Nenhuma novidade")
 
     def atualizar_icones(self):
         aplicar_icone(self.botao_limpar, "trash-2")
@@ -71,6 +126,7 @@ class NotificacoesView(QWidget):
             self.resumo.setText(f"{len(avisos)} aviso(s)")
         else:
             self.resumo.setText("Nenhum aviso")
+        self.refresh_github()
 
     def _limpar(self):
         total = self.tabela.rowCount()

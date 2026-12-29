@@ -34,6 +34,7 @@ def main():
     aplicar_tema(app, contexto.config.ler().get("tema", "escuro"))
     janela = MainWindow(contexto)
     janela.show()
+    janela.iniciar_atualizacoes()
     return app.exec()
 
 

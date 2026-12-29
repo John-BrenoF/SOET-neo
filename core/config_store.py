@@ -21,5 +21,9 @@ class ConfigStore:
                 return PADRAO_DATA_INICIO
         return PADRAO_DATA_INICIO
 
+    def ordenacao(self):
+        valor = self.ler().get("ordenacao")
+        return valor if valor in ("cargo", "nome") else "cargo"
+
     def salvar(self, dados):
         salvar_json(self.caminho, dados)

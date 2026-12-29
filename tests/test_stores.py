@@ -2,6 +2,7 @@ from datetime import date
 
 import pytest
 
+from core.config_store import ConfigStore
 from core.employees_store import FuncionarioStore
 from core.json_file import ler_json
 from core.models import ModeloSemana, Regra
@@ -32,6 +33,24 @@ def test_listar_ordenado_por_cargo_e_nome(tmp_path):
     store.adicionar("Sem Grupo")
     assert [item.nome for item in store.listar()] == ["Sem Grupo", "Beto", "Ana", "Zeca"]
     assert [item.nome for item in store.ativos()] == ["Sem Grupo", "Beto", "Ana", "Zeca"]
+
+
+def test_listar_ordenado_por_nome(tmp_path):
+    store = FuncionarioStore(tmp_path / "funcionarios.json")
+    store.adicionar("Zeca", grupos="caixa")
+    store.adicionar("Ana", grupos="caixa")
+    store.adicionar("Beto", grupos="balanca")
+    store.ordem = "nome"
+    assert [item.nome for item in store.listar()] == ["Ana", "Beto", "Zeca"]
+
+
+def test_config_ordenacao(tmp_path):
+    config = ConfigStore(tmp_path / "config.json")
+    assert config.ordenacao() == "cargo"
+    config.salvar({"ordenacao": "nome"})
+    assert config.ordenacao() == "nome"
+    config.salvar({"ordenacao": "qualquer"})
+    assert config.ordenacao() == "cargo"
 
 
 def test_nome_obrigatorio(tmp_path):

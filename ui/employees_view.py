@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -78,6 +78,8 @@ class FuncionarioDialog(QDialog):
 
 
 class FuncionariosView(QWidget):
+    ordenacao_alterada = Signal()
+
     def __init__(self, contexto, ao_notificar=None, parent=None):
         super().__init__(parent)
         self.contexto = contexto
@@ -90,6 +92,14 @@ class FuncionariosView(QWidget):
         topo.setSpacing(8)
         topo.addWidget(rotulo("Funcionários", "titulo"))
         topo.addStretch(1)
+        topo.addWidget(rotulo("Ordenar por:", "muted"))
+        self.combo_ordem = QComboBox()
+        self.combo_ordem.addItem("Cargo + alfabética", "cargo")
+        self.combo_ordem.addItem("Alfabética (nome)", "nome")
+        indice = 1 if self.contexto.funcionarios.ordem == "nome" else 0
+        self.combo_ordem.setCurrentIndex(indice)
+        self.combo_ordem.currentIndexChanged.connect(self._ao_alterar_ordem)
+        topo.addWidget(self.combo_ordem)
         adicionar = botao("Adicionar", "primario")
         adicionar.clicked.connect(self._adicionar)
         editar = botao("Editar", "ghost")
@@ -142,6 +152,18 @@ class FuncionariosView(QWidget):
         if item is None:
             return None
         return item.data(Qt.UserRole)
+
+    def _ao_alterar_ordem(self):
+        ordem = self.combo_ordem.currentData()
+        dados = self.contexto.config.ler()
+        dados["ordenacao"] = ordem
+        self.contexto.config.salvar(dados)
+        self.contexto.funcionarios.ordem = ordem
+        self.refresh()
+        self.ordenacao_alterada.emit()
+        self.ao_notificar(
+            "Ordenação: " + ("cargo + alfabética" if ordem == "cargo" else "alfabética (nome)")
+        )
 
     def _adicionar(self):
         dialogo = FuncionarioDialog(parent=self)

@@ -83,3 +83,20 @@ def test_domingos_alternados_pode_ser_desativado(contexto, equipe):
 
 def test_sem_escala_sem_avisos(contexto, equipe):
     assert NotificacoesEngine(contexto).verificar() == []
+
+
+def test_ignorar_avisos(contexto, equipe):
+    montar_modelo(contexto, equipe, "a", SEG_A_SEX)
+    contexto.builder.gerar_intervalo(
+        date(2026, 12, 14), date(2026, 12, 27), ["a", "a"]
+    )
+    engine = NotificacoesEngine(contexto)
+    avisos = engine.verificar()
+    assert avisos
+    engine.ignorar([item["mensagem"] for item in avisos])
+    assert NotificacoesEngine(contexto).verificar() == []
+    contexto.builder.gerar_intervalo(date(2027, 1, 4), date(2027, 1, 10), ["a"])
+    anteriores = {item["mensagem"] for item in avisos}
+    novos = NotificacoesEngine(contexto).verificar()
+    assert novos
+    assert all(item["mensagem"] not in anteriores for item in novos)

@@ -16,6 +16,7 @@ class NotificacoesEngine:
     def verificar(self):
         parametros = self._parametros()
         limite = max(parametros["limite"], 1)
+        ignoradas = self._ignoradas()
         funcionarios = self.contexto.funcionarios.ativos()
         modelos = self.contexto.modelos.listar()
         semanas = self.contexto.escala.semanas()
@@ -32,17 +33,42 @@ class NotificacoesEngine:
             ]
             if any(situacao is not None for situacao in situacoes):
                 if all(situacao is not None for situacao in situacoes):
+                    novos = self._folgas(funcionarios, datas, situacoes, parametros)
                     avisos.extend(
-                        self._folgas(funcionarios, datas, situacoes, parametros)
+                        item for item in novos if item["mensagem"] not in ignoradas
                     )
                 if parametros["domingos_alternados"]:
+                    temporarios = []
                     self._domingos(
-                        funcionarios, datas[6], situacoes[6], domingos, avisos
+                        funcionarios, datas[6], situacoes[6], domingos, temporarios
+                    )
+                    avisos.extend(
+                        item
+                        for item in temporarios
+                        if item["mensagem"] not in ignoradas
                     )
             if len(avisos) >= limite:
                 break
             atual += timedelta(days=7)
         return avisos[:limite]
+
+    def ignorar(self, mensagens):
+        dados = self.contexto.config.ler()
+        anteriores = dados.get("notificacoes_ignoradas")
+        lista = [str(item) for item in anteriores] if isinstance(anteriores, list) else []
+        for mensagem in mensagens:
+            if mensagem not in lista:
+                lista.append(mensagem)
+        lista = lista[-500:]
+        dados["notificacoes_ignoradas"] = lista
+        self.contexto.config.salvar(dados)
+        return len(mensagens)
+
+    def _ignoradas(self):
+        anteriores = self.contexto.config.ler().get("notificacoes_ignoradas")
+        if not isinstance(anteriores, list):
+            return set()
+        return {str(item) for item in anteriores}
 
     def _parametros(self):
         parametros = dict(PADRAO_NOTIFICACOES)

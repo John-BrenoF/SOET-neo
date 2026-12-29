@@ -120,6 +120,8 @@ class MainWindow(QMainWindow):
 
         self.agenda.mensagem.connect(self._notificar)
         self.dados.dados_importados.connect(self._atualizar_tudo)
+        self.funcionarios.ordenacao_alterada.connect(self._atualizar_tudo)
+        self.notificacoes.limpo.connect(self._notificar)
         self.configuracoes.data_alterada.connect(self.agenda.atualizar)
         self.configuracoes.tema_alterado.connect(self._trocar_tema)
 

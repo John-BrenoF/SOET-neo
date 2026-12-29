@@ -334,6 +334,27 @@ def test_notificacoes_view(qapp, contexto, equipe):
     assert "aviso(s)" in vista.resumo.text()
 
 
+def test_limpar_notificacoes(qapp, contexto, equipe):
+    contexto.modelos.definir_dia("a", 0, [equipe["ana"]])
+    contexto.builder.gerar_intervalo(date(2026, 12, 14), date(2026, 12, 27), ["a", "a"])
+    vista = NotificacoesView(contexto)
+    assert vista.tabela.rowCount() > 0
+    limpezas = []
+    vista.limpo.connect(limpezas.append)
+    vista._limpar()
+    assert vista.tabela.rowCount() == 0
+    assert "Nenhum" in vista.resumo.text()
+    assert limpezas and "limpo" in limpezas[0]
+    assert contexto.config.ler().get("notificacoes_ignoradas")
+    vista.refresh()
+    assert vista.tabela.rowCount() == 0
+    contexto.builder.gerar_intervalo(date(2027, 1, 4), date(2027, 1, 10), ["a"])
+    vista.refresh()
+    assert vista.tabela.rowCount() > 0
+    vista._limpar()
+    assert vista.tabela.rowCount() == 0
+
+
 def test_funcionarios_view(qapp, contexto, equipe):
     vista = FuncionariosView(contexto)
     assert vista.tabela.rowCount() == 6
@@ -341,6 +362,30 @@ def test_funcionarios_view(qapp, contexto, equipe):
     vista.refresh()
     assert vista.tabela.rowCount() == 7
     assert vista.tabela.item(4, 0).text() == "Novo"
+
+
+def test_funcionarios_ordenacao(qapp, contexto, equipe):
+    vista = FuncionariosView(contexto)
+    nomes_cargo = [
+        vista.tabela.item(linha, 0).text()
+        for linha in range(vista.tabela.rowCount())
+    ]
+    assert nomes_cargo == ["John", "Marcos", "Rodrigo", "Ana", "Bia", "Carlos"]
+    mudancas = []
+    vista.ordenacao_alterada.connect(lambda: mudancas.append(True))
+    vista.combo_ordem.setCurrentIndex(1)
+    nomes_nome = [
+        vista.tabela.item(linha, 0).text()
+        for linha in range(vista.tabela.rowCount())
+    ]
+    assert nomes_nome == ["Ana", "Bia", "Carlos", "John", "Marcos", "Rodrigo"]
+    assert contexto.config.ordenacao() == "nome"
+    assert contexto.funcionarios.ordem == "nome"
+    assert mudancas
+    vista.combo_ordem.setCurrentIndex(0)
+    assert contexto.config.ordenacao() == "cargo"
+    assert contexto.funcionarios.ordem == "cargo"
+    assert vista.combo_ordem.currentText() == "Cargo + alfabética"
 
 
 def test_dialogo_funcionario(qapp):

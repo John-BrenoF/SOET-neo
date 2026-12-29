@@ -27,5 +27,6 @@ class AppContext:
         self.regras = RegraStore(dados / "regras.json")
         self.config = ConfigStore(dados / "config.json")
         self.historico = HistoricoStore(dados)
+        self.funcionarios.ordem = self.config.ordenacao()
         self.builder = EscalaBuilder(self.funcionarios, self.modelos, self.escala, self.config)
         self.transfer = Transferencia(dados, transferencia)

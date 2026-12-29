@@ -1,3 +1,4 @@
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
@@ -13,6 +14,7 @@ from ui.widgets import botao, cartao, rotulo
 
 
 class NotificacoesView(QWidget):
+    limpo = Signal(str)
     def __init__(self, contexto, parent=None):
         super().__init__(parent)
         self.contexto = contexto
@@ -25,6 +27,9 @@ class NotificacoesView(QWidget):
         topo.addStretch(1)
         self.resumo = rotulo("", "muted")
         topo.addWidget(self.resumo)
+        limpar = botao("Limpar", "ghost")
+        limpar.clicked.connect(self._limpar)
+        topo.addWidget(limpar)
         atualizar = botao("Atualizar", "ghost")
         atualizar.clicked.connect(self.refresh)
         topo.addWidget(atualizar)
@@ -58,3 +63,14 @@ class NotificacoesView(QWidget):
             self.resumo.setText(f"{len(avisos)} aviso(s)")
         else:
             self.resumo.setText("Nenhum aviso")
+
+    def _limpar(self):
+        total = self.tabela.rowCount()
+        if total == 0:
+            return
+        mensagens = [
+            self.tabela.item(linha, 1).text() for linha in range(total)
+        ]
+        NotificacoesEngine(self.contexto).ignorar(mensagens)
+        self.refresh()
+        self.limpo.emit(f"{total} aviso(s) limpo(s)")

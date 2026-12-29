@@ -9,6 +9,7 @@ CAMPOS_EDITAVEIS = ("nome", "sexo", "grupos", "ativo")
 class FuncionarioStore:
     def __init__(self, caminho):
         self.caminho = caminho
+        self.ordem = "cargo"
 
     def listar(self):
         dados = ler_json(self.caminho, None)
@@ -17,6 +18,8 @@ class FuncionarioStore:
         funcionarios = [
             Funcionario.de_dict(item) for item in dados if isinstance(item, dict)
         ]
+        if self.ordem == "nome":
+            return sorted(funcionarios, key=lambda item: item.nome.casefold())
         return sorted(
             funcionarios,
             key=lambda item: (

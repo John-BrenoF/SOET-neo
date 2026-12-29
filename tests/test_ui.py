@@ -39,6 +39,61 @@ def test_janela_principal(qapp, contexto):
     janela.close()
 
 
+def test_escala_abre_na_semana_atual(qapp, contexto):
+    janela = MainWindow(contexto)
+    agenda = janela.agenda
+    alvo = agenda.builder.segunda_da_semana(date.today())
+    esperada = min(max(alvo, agenda._limite_inicial()), agenda._limite_final())
+    assert agenda.semana == esperada
+    agenda.semana = agenda._limite_final()
+    agenda.atualizar()
+    janela.trocar_pagina(2)
+    janela.trocar_pagina(0)
+    assert agenda.semana == esperada
+    assert not agenda.modo_ano
+    agenda.botao_ano.setChecked(True)
+    assert agenda.modo_ano
+    janela.trocar_pagina(0)
+    assert not agenda.modo_ano
+    assert agenda.semana == esperada
+    janela.close()
+
+
+def test_ficha_funcionario_flutuante(qapp, contexto, equipe):
+    vista = FuncionariosView(contexto)
+    vista.show()
+    qapp.processEvents()
+    assert vista.cartao_detalhe.isHidden()
+    vista.tabela.itemClicked.emit(vista.tabela.item(0, 0))
+    qapp.processEvents()
+    quadro = vista.cartao_detalhe
+    assert not quadro.isHidden()
+    assert quadro.parent() is vista
+    assert vista.layout().indexOf(quadro) == -1
+    assert vista.detalhe_aberto
+    assert abs(quadro.geometry().center().x() - vista.rect().center().x()) <= 1
+    assert abs(quadro.geometry().center().y() - vista.rect().center().y()) <= 1
+    vista.resize(1100, 760)
+    qapp.processEvents()
+    assert abs(quadro.geometry().center().x() - vista.rect().center().x()) <= 1
+    vista.botao_fechar_detalhe.click()
+    assert quadro.isHidden()
+    assert not vista.detalhe_aberto
+    vista.close()
+
+
+def test_indicador_modelo_na_tabela(qapp, contexto, equipe):
+    vista = criar_agenda(contexto, qapp)
+    assert vista.rotulo_modelo_semana.parent() is vista.tabela
+    assert vista.rotulo_modelo_semana.text() == "vazia"
+    contexto.escala.definir_dia(date(2026, 12, 14), [equipe["ana"]])
+    vista.atualizar()
+    assert vista.rotulo_modelo_semana.text() == "livre"
+    contexto.escala.definir_modelo_semana(date(2026, 12, 14), "b")
+    vista.atualizar()
+    assert vista.rotulo_modelo_semana.text() == "mod B"
+
+
 def test_agenda_grade_semanal(qapp, contexto, equipe):
     vista = criar_agenda(contexto, qapp)
     assert vista.tabela.rowCount() == 6

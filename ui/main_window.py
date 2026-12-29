@@ -130,9 +130,12 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
         self.botoes_nav[0].setChecked(True)
+        self.agenda.ir_para_semana_atual()
         self.statusBar().showMessage("Pronto")
 
     def trocar_pagina(self, indice):
+        if indice == 0:
+            self.agenda.ir_para_semana_atual()
         self.paginas.setCurrentIndex(indice)
         self.botoes_nav[indice].setChecked(True)
         self._atualizar_visao(indice)

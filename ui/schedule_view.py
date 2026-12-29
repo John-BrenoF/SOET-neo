@@ -61,6 +61,16 @@ class AgendaView(QWidget):
     def _limite_final(self):
         return self.builder.segunda_da_semana(PADRAO_DATA_FIM)
 
+    def _semana_atual(self):
+        alvo = self.builder.segunda_da_semana(date.today())
+        return min(max(alvo, self._limite_inicial()), self._limite_final())
+
+    def ir_para_semana_atual(self):
+        if self.modo_ano:
+            self.botao_ano.setChecked(False)
+        self.semana = self._semana_atual()
+        self.atualizar()
+
     def _construir(self):
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(16, 14, 16, 14)
@@ -119,9 +129,6 @@ class AgendaView(QWidget):
 
         self.rotulo_semana = rotulo("", "secao")
         navegacao.addWidget(self.rotulo_semana)
-
-        self.rotulo_modelo_semana = rotulo("", "muted")
-        navegacao.addWidget(self.rotulo_modelo_semana)
 
         self.botao_sem_prox = botao("▶", "ghost")
         self.botao_sem_prox.setFixedWidth(40)
@@ -196,6 +203,11 @@ class AgendaView(QWidget):
         self.tabela.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.tabela.itemClicked.connect(self._celula_clicada)
         self.tabela.itemDoubleClicked.connect(self._celula_dupla)
+        self.rotulo_modelo_semana = rotulo("", "secao")
+        self.rotulo_modelo_semana.setParent(self.tabela)
+        self.rotulo_modelo_semana.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.rotulo_modelo_semana.setAlignment(Qt.AlignCenter)
+        self.rotulo_modelo_semana.move(6, 6)
         layout.addWidget(self.tabela, 1)
         return pagina
 
@@ -391,6 +403,8 @@ class AgendaView(QWidget):
             return
         self.aviso_periodo.hide()
         self.tabela.show()
+        self.rotulo_modelo_semana.move(6, 6)
+        self.rotulo_modelo_semana.raise_()
         tabela = self.tabela
         tabela.clear()
         tabela.setRowCount(len(funcionarios))

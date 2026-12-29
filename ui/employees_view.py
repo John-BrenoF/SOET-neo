@@ -165,8 +165,17 @@ class FuncionariosView(QWidget):
             self.dias_detalhe.addLayout(quadro_dia)
             self.rotulos_dias.append(marca)
         self.dias_detalhe.addStretch(1)
+        fechar = botao("Fechar", "ghost")
+        fechar.clicked.connect(self._fechar_detalhe)
+        self.botao_fechar_detalhe = fechar
+        linha_fechar = QHBoxLayout()
+        linha_fechar.addWidget(fechar)
+        linha_fechar.addStretch(1)
+        detalhe.addLayout(linha_fechar)
+        self.cartao_detalhe.setParent(self)
+        self.cartao_detalhe.setFixedWidth(420)
         self.cartao_detalhe.hide()
-        layout.addWidget(self.cartao_detalhe)
+        self.detalhe_aberto = False
         self.refresh()
 
     def refresh(self):
@@ -185,7 +194,7 @@ class FuncionariosView(QWidget):
                     item.setForeground(Qt.gray)
                 self.tabela.setItem(linha, coluna, item)
             self.tabela.item(linha, 0).setData(Qt.UserRole, funcionario.id)
-        if self.tabela.currentRow() >= 0:
+        if self.detalhe_aberto and self.tabela.currentRow() >= 0:
             item = self.tabela.item(self.tabela.currentRow(), 0)
             if item is not None:
                 self._mostrar_detalhe(item)
@@ -204,7 +213,7 @@ class FuncionariosView(QWidget):
             item.data(Qt.UserRole)
         )
         if funcionario is None:
-            self.cartao_detalhe.hide()
+            self._fechar_detalhe()
             return
         self.rotulo_detalhe_nome.setText(f"Nome: {funcionario.nome}")
         self.rotulo_detalhe_grupo.setText(
@@ -240,7 +249,28 @@ class FuncionariosView(QWidget):
         self.rotulo_detalhe_esquema.setText(
             f"semana de {segunda.strftime('%d/%m/%Y')}"
         )
+        self.detalhe_aberto = True
         self.cartao_detalhe.show()
+        self._posicionar_detalhe()
+
+    def _fechar_detalhe(self):
+        self.detalhe_aberto = False
+        self.cartao_detalhe.hide()
+
+    def _posicionar_detalhe(self):
+        self.cartao_detalhe.adjustSize()
+        tamanho = self.cartao_detalhe.size()
+        centro = self.rect().center()
+        self.cartao_detalhe.move(
+            centro.x() - tamanho.width() // 2,
+            centro.y() - tamanho.height() // 2,
+        )
+        self.cartao_detalhe.raise_()
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        if getattr(self, "cartao_detalhe", None) is not None and not self.cartao_detalhe.isHidden():
+            self._posicionar_detalhe()
 
     def _ao_alterar_ordem(self):
         ordem = self.combo_ordem.currentData()

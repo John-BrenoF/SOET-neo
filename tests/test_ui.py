@@ -2,7 +2,7 @@ import os
 from datetime import date
 
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFrame, QLabel, QWidget
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFrame, QLabel, QScrollArea, QWidget
 
 from main import aplicar_escala_ui
 from ui.about_view import SobreView
@@ -646,6 +646,29 @@ def test_dados_historico(qapp, contexto, equipe, monkeypatch):
     contexto.funcionarios.atualizar(equipe["ana"], {"nome": "Outro Nome"})
     vista._voltar_historico()
     assert contexto.funcionarios.obter(equipe["ana"]).nome == "Outro Nome"
+
+
+def test_pagina_dados_sem_rolagem_desnecessaria(qapp, contexto):
+    contexto.funcionarios.adicionar("Ana Castro", "F", ["caixa"])
+    contexto.transfer.exportar()
+    for i in range(6):
+        contexto.historico.salvar(f"Semana {i + 1} de um ponto bem longo para forcar")
+    vista = DadosView(contexto)
+    vista.resize(980, 620)
+    vista.show()
+    qapp.processEvents()
+    assert isinstance(vista.rolagem, QScrollArea)
+    assert vista.rolagem.widgetResizable()
+    for tabela in (vista.tabela_arquivos, vista.tabela_historico):
+        assert not tabela.horizontalScrollBar().isVisible()
+        assert tabela.horizontalHeader().length() <= tabela.viewport().width()
+        necessaria = (
+            tabela.horizontalHeader().height()
+            + tabela.verticalHeader().length()
+            + 2 * tabela.frameWidth()
+        )
+        assert tabela.geometry().height() == necessaria
+    vista.close()
 
 
 def test_configuracoes_no_fundo_da_barra(qapp, contexto):

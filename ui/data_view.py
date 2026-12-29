@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QMessageBox,
+    QScrollArea,
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
@@ -30,16 +31,28 @@ class DadosView(QWidget):
         self.contexto = contexto
         self.ao_notificar = ao_notificar or (lambda texto: None)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 14, 16, 14)
-        layout.setSpacing(12)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
 
-        layout.addWidget(rotulo("Dados", "titulo"))
+        self.rolagem = QScrollArea()
+        self.rolagem.setObjectName("rolagemDados")
+        self.rolagem.setWidgetResizable(True)
+        self.rolagem.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.rolagem.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        conteudo = QWidget()
+        pagina = QVBoxLayout(conteudo)
+        pagina.setContentsMargins(16, 14, 16, 14)
+        pagina.setSpacing(12)
 
-        layout.addWidget(self._cartao_transferencia())
-        layout.addWidget(self._cartao_excel())
-        layout.addWidget(self._cartao_historico())
-        layout.addWidget(self._cartao_resumo())
-        layout.addStretch(1)
+        pagina.addWidget(rotulo("Dados", "titulo"))
+
+        pagina.addWidget(self._cartao_transferencia())
+        pagina.addWidget(self._cartao_excel())
+        pagina.addWidget(self._cartao_historico())
+        pagina.addWidget(self._cartao_resumo())
+        pagina.addStretch(1)
+        self.rolagem.setWidget(conteudo)
+        layout.addWidget(self.rolagem)
         self.atualizar_icones()
         self.refresh()
 
@@ -72,7 +85,6 @@ class DadosView(QWidget):
         self.tabela_arquivos.setHorizontalHeaderLabels(["Arquivo", "Tamanho"])
         self.tabela_arquivos.setEditTriggers(QTableWidget.NoEditTriggers)
         self.tabela_arquivos.verticalHeader().setVisible(False)
-        self.tabela_arquivos.setMaximumHeight(150)
         cabecalho = self.tabela_arquivos.horizontalHeader()
         cabecalho.setSectionResizeMode(0, QHeaderView.Stretch)
         cabecalho.setSectionResizeMode(1, QHeaderView.ResizeToContents)
@@ -126,7 +138,6 @@ class DadosView(QWidget):
         self.tabela_historico.setSelectionBehavior(QTableWidget.SelectRows)
         self.tabela_historico.setSelectionMode(QTableWidget.SingleSelection)
         self.tabela_historico.setShowGrid(False)
-        self.tabela_historico.setMaximumHeight(150)
         cabecalho = self.tabela_historico.horizontalHeader()
         cabecalho.setSectionResizeMode(0, QHeaderView.Stretch)
         cabecalho.setSectionResizeMode(1, QHeaderView.ResizeToContents)
@@ -198,6 +209,18 @@ class DadosView(QWidget):
             f"{len(pontos)} ponto(s) salvo(s) · "
             'Crie pontos com "Salvar semana" na página Escala.'
         )
+        self._ajustar_altura(self.tabela_arquivos)
+        self._ajustar_altura(self.tabela_historico)
+
+    def _ajustar_altura(self, tabela):
+        tabela.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        tabela.resizeRowsToContents()
+        altura = (
+            tabela.horizontalHeader().height()
+            + tabela.verticalHeader().length()
+            + 2 * tabela.frameWidth()
+        )
+        tabela.setFixedHeight(max(altura, 40))
 
     @staticmethod
     def _formatar_momento(momento):

@@ -68,6 +68,20 @@ def test_grupos_por_texto(tmp_path):
     funcionario = store.adicionar("Marcos", grupos="balanca, entregadores")
     assert funcionario.grupos == ["balanca", "entregadores"]
     assert len(store.por_grupo("balanca")) == 1
+
+
+def test_foto_do_funcionario(tmp_path):
+    store = FuncionarioStore(tmp_path / "funcionarios.json")
+    funcionario = store.adicionar("Marcos", foto="/fotos/marcos.png")
+    assert funcionario.foto == "/fotos/marcos.png"
+    assert store.obter(funcionario.id).foto == "/fotos/marcos.png"
+    store.atualizar(funcionario.id, {"foto": "/fotos/nova.png"})
+    atualizado = store.obter(funcionario.id)
+    assert atualizado.foto == "/fotos/nova.png"
+    cru = ler_json(store.caminho, None)
+    assert cru[0]["foto"] == "/fotos/nova.png"
+    store.atualizar(funcionario.id, {"foto": ""})
+    assert store.obter(funcionario.id).foto == ""
     assert store.por_grupo("inexistente") == []
 
 

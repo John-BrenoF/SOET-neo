@@ -31,6 +31,19 @@ class ContaStore:
             return ""
         return str(dados.get("usuario") or "")
 
+    def foto(self):
+        dados = self._ler()
+        if not dados:
+            return ""
+        return str(dados.get("foto") or "")
+
+    def definir_foto(self, caminho):
+        dados = self._ler()
+        if not dados:
+            raise ValueError("Não existe uma conta")
+        dados["foto"] = str(caminho or "")
+        salvar_json(self.caminho, dados)
+
     def criar(self, usuario, senha):
         nome = (usuario or "").strip()
         if not nome:
@@ -47,6 +60,7 @@ class ContaStore:
                 "sal": sal,
                 "hash": self._calcular(senha, sal, ITERACOES),
                 "iteracoes": ITERACOES,
+                "foto": "",
             },
         )
         return nome
@@ -84,6 +98,7 @@ class ContaStore:
                 "sal": sal,
                 "hash": self._calcular(senha_nova, sal, ITERACOES),
                 "iteracoes": ITERACOES,
+                "foto": self.foto(),
             },
         )
 

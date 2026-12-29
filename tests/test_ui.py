@@ -921,6 +921,82 @@ def test_avatar_gerado_pelo_nome(qapp):
     assert gerar_avatar("", 48).width() == 48
 
 
+def _foto_temporaria(tmp_path, nome="origem"):
+    caminho = tmp_path / f"{nome}.png"
+    gerar_avatar(nome, 40).save(str(caminho))
+    return caminho
+
+
+def test_foto_da_conta_no_dialogo_de_entrada(qapp, contexto, tmp_path):
+    contexto.conta.criar("joao", "senha-secreta")
+    sem_foto = EntrarDialog(contexto)
+    assert not sem_foto.foto_login.pixmap().isNull()
+    assert (
+        sem_foto.foto_login.pixmap().toImage()
+        == gerar_avatar("joao", 64).toImage()
+    )
+    origem = _foto_temporaria(tmp_path, "foto-escolhida")
+    contexto.conta.definir_foto(str(origem))
+    com_foto = EntrarDialog(contexto)
+    assert com_foto.foto_login.pixmap().width() == 64
+    assert (
+        com_foto.foto_login.pixmap().toImage()
+        != gerar_avatar("joao", 64).toImage()
+    )
+
+
+def test_botao_foto_da_conta(qapp, contexto, tmp_path, monkeypatch):
+    monkeypatch.setattr("core.auth.time.sleep", lambda segundos: None)
+    contexto.conta.criar("joao", "senha-secreta")
+    origem = _foto_temporaria(tmp_path, "conta-foto")
+    monkeypatch.setattr(
+        "ui.photo.QFileDialog.getOpenFileName",
+        lambda *args, **kwargs: (str(origem), "Imagens"),
+    )
+    mensagens = []
+    vista = ConfiguracoesView(contexto, ao_notificar=mensagens.append)
+    vista._trocar_foto()
+    assert contexto.conta.foto().endswith("foto_conta.png")
+    assert (contexto.diretorio_dados / "foto_conta.png").exists()
+    assert (
+        vista.foto_conta.pixmap().toImage() != gerar_avatar("joao", 48).toImage()
+    )
+    assert any("Foto" in texto for texto in mensagens)
+
+
+def test_botao_foto_do_funcionario(qapp, contexto, equipe, tmp_path, monkeypatch):
+    vista = FuncionariosView(contexto)
+    vista.show()
+    qapp.processEvents()
+    vista.tabela.itemClicked.emit(vista.tabela.item(0, 0))
+    qapp.processEvents()
+    id_ficha = vista._detalhe_id
+    antes = vista.foto_detalhe.pixmap().toImage()
+    origem = _foto_temporaria(tmp_path, "func-foto")
+    monkeypatch.setattr(
+        "ui.photo.QFileDialog.getOpenFileName",
+        lambda *args, **kwargs: (str(origem), "Imagens"),
+    )
+    chamadas = []
+    monkeypatch.setattr(
+        "ui.auth.pedir_autenticacao",
+        lambda *args, **kwargs: chamadas.append(1) or False,
+    )
+    vista.botao_foto_detalhe.click()
+    assert chamadas
+    assert contexto.funcionarios.obter(id_ficha).foto == ""
+    monkeypatch.setattr(
+        "ui.auth.pedir_autenticacao", lambda *args, **kwargs: True
+    )
+    vista.botao_foto_detalhe.click()
+    funcionario = contexto.funcionarios.obter(id_ficha)
+    assert funcionario.foto.endswith(f"{id_ficha}.png")
+    assert os.path.exists(funcionario.foto)
+    assert vista.foto_detalhe.pixmap().toImage() != antes
+    assert not vista.foto_detalhe.pixmap().isNull()
+    vista.close()
+
+
 def test_cartao_conta_sem_texto_vazado(qapp, contexto, monkeypatch):
     monkeypatch.setattr("core.auth.time.sleep", lambda segundos: None)
     vista = ConfiguracoesView(contexto)
@@ -928,17 +1004,17 @@ def test_cartao_conta_sem_texto_vazado(qapp, contexto, monkeypatch):
     vista.show()
     qapp.processEvents()
     assert vista.rotulo_conta.wordWrap()
-    assert vista.rotulo_conta_ajuda.wordWrap()
-    for texto in (vista.rotulo_conta, vista.rotulo_conta_ajuda):
-        canto = texto.mapTo(vista, QPoint(0, 0)).x() + texto.width()
-        assert canto <= vista.width()
+    canto = vista.rotulo_conta.mapTo(vista, QPoint(0, 0)).x()
+    assert canto + vista.rotulo_conta.width() <= vista.width()
     assert vista.foto_conta.isHidden()
+    assert vista.botao_foto_conta.isHidden()
     contexto.conta.criar("joao", "senha-secreta")
     vista._atualizar_conta()
     assert not vista.foto_conta.isHidden()
     assert not vista.foto_conta.pixmap().isNull()
     assert vista.foto_conta.pixmap().width() == 48
-    assert "joao" in vista.rotulo_conta.text()
+    assert not vista.botao_foto_conta.isHidden()
+    assert vista.rotulo_conta.text() == "Conta: joao"
     vista.close()
 
 
@@ -954,8 +1030,10 @@ def test_ficha_com_editar_e_remover(qapp, contexto, equipe, monkeypatch):
     assert not vista.cartao_detalhe.isHidden()
     assert not vista.botao_editar_detalhe.isHidden()
     assert not vista.botao_remover_detalhe.isHidden()
+    assert not vista.botao_foto_detalhe.isHidden()
     assert not vista.botao_editar_detalhe.icon().isNull()
     assert not vista.botao_remover_detalhe.icon().isNull()
+    assert not vista.botao_foto_detalhe.icon().isNull()
     assert not vista.foto_detalhe.pixmap().isNull()
 
     class DialogoFalso:

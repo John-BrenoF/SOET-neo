@@ -3,7 +3,7 @@ import uuid
 from core.json_file import ler_json, salvar_json
 from core.models import Funcionario
 
-CAMPOS_EDITAVEIS = ("nome", "sexo", "grupos", "ativo")
+CAMPOS_EDITAVEIS = ("nome", "sexo", "grupos", "ativo", "foto")
 
 
 class FuncionarioStore:
@@ -41,7 +41,7 @@ class FuncionarioStore:
         base = self.ativos() if apenas_ativos else self.listar()
         return [funcionario for funcionario in base if grupo in funcionario.grupos]
 
-    def adicionar(self, nome, sexo="", grupos=None, ativo=True):
+    def adicionar(self, nome, sexo="", grupos=None, ativo=True, foto=""):
         nome = (nome or "").strip()
         if not nome:
             raise ValueError("Nome do funcionário é obrigatório")
@@ -51,6 +51,7 @@ class FuncionarioStore:
             sexo=sexo or "",
             grupos=_limpar_grupos(grupos),
             ativo=bool(ativo),
+            foto=str(foto or ""),
         )
         dados = ler_json(self.caminho, None)
         lista = dados if isinstance(dados, list) else []
@@ -74,6 +75,8 @@ class FuncionarioStore:
                     item["grupos"] = _limpar_grupos(campos["grupos"])
                 if "ativo" in campos:
                     item["ativo"] = bool(campos["ativo"])
+                if "foto" in campos:
+                    item["foto"] = str(campos["foto"] or "")
                 salvar_json(self.caminho, lista)
                 return Funcionario.de_dict(item)
         raise KeyError(f"Funcionário não encontrado: {funcionario_id}")

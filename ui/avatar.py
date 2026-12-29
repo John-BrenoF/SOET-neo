@@ -28,3 +28,19 @@ def gerar_avatar(nome, tamanho=48):
                     pintor.fillRect(espelho, y, celula, celula, cor)
     pintor.end()
     return imagem
+
+
+def foto_ou_avatar(caminho, nome, tamanho=48):
+    if caminho:
+        pix = QPixmap(str(caminho))
+        if not pix.isNull():
+            ajustada = pix.scaled(
+                tamanho,
+                tamanho,
+                Qt.KeepAspectRatioByExpanding,
+                Qt.SmoothTransformation,
+            )
+            x = max(0, (ajustada.width() - tamanho) // 2)
+            y = max(0, (ajustada.height() - tamanho) // 2)
+            return ajustada.copy(x, y, tamanho, tamanho)
+    return gerar_avatar(nome, tamanho)

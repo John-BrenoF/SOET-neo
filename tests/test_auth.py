@@ -83,3 +83,25 @@ def test_alterar_senha_vazia(tmp_path, monkeypatch):
     conta.criar("joao", "senha-antiga")
     with pytest.raises(ValueError, match="nova senha"):
         conta.alterar_senha("senha-antiga", "")
+
+
+def test_foto_da_conta_persiste(tmp_path, monkeypatch):
+    conta, _ = _conta(tmp_path, monkeypatch)
+    conta.criar("joao", "senha-secreta")
+    assert conta.foto() == ""
+    conta.definir_foto("/tmp/foto.png")
+    assert conta.foto() == "/tmp/foto.png"
+    dados = json.loads((tmp_path / "conta.json").read_text(encoding="utf-8"))
+    assert dados["foto"] == "/tmp/foto.png"
+    assert dados["hash"]
+    assert conta.verificar("joao", "senha-secreta")
+    conta.alterar_senha("senha-secreta", "senha-nova")
+    assert conta.foto() == "/tmp/foto.png"
+    cru = (tmp_path / "conta.json").read_text(encoding="utf-8")
+    assert "senha-nova" not in cru
+
+
+def test_definir_foto_sem_conta(tmp_path, monkeypatch):
+    conta, _ = _conta(tmp_path, monkeypatch)
+    with pytest.raises(ValueError, match="conta"):
+        conta.definir_foto("/tmp/foto.png")

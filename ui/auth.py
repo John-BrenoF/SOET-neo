@@ -2,12 +2,14 @@ from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QMessageBox,
     QProgressBar,
     QVBoxLayout,
 )
 
+from ui.avatar import foto_ou_avatar
 from ui.icons import aplicar_icone
 from ui.theme import PALETA
 from ui.widgets import botao, rotulo
@@ -47,8 +49,18 @@ class EntrarDialog(QDialog):
         self.setMinimumWidth(360)
         layout = QVBoxLayout(self)
         layout.setSpacing(10)
-        layout.addWidget(rotulo("Conta offline", "titulo"))
-        layout.addWidget(rotulo("Digite o nome e a senha da conta.", "muted"))
+        self.foto_login = QLabel()
+        self.foto_login.setFixedSize(64, 64)
+        self.foto_login.setPixmap(
+            foto_ou_avatar(
+                self.contexto.conta.foto(), self.contexto.conta.usuario(), 64
+            )
+        )
+        linha_foto = QHBoxLayout()
+        linha_foto.addStretch(1)
+        linha_foto.addWidget(self.foto_login)
+        linha_foto.addStretch(1)
+        layout.addLayout(linha_foto)
         self.campo_usuario = QLineEdit()
         self.campo_usuario.setPlaceholderText("Nome da conta")
         self.campo_usuario.setText(self.contexto.conta.usuario())

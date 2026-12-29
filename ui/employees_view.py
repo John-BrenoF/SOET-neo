@@ -26,8 +26,9 @@ from PySide6.QtWidgets import (
 
 from core.models import DIAS_SIGLAS, SEXOS
 from ui import auth
-from ui.avatar import gerar_avatar
+from ui.avatar import foto_ou_avatar
 from ui.icons import aplicar_icone
+from ui.photo import escolher_foto
 from ui.theme import PALETA
 from ui.widgets import botao, cartao, rotulo
 
@@ -241,11 +242,15 @@ class FuncionariosView(QWidget):
         acoes.setSpacing(8)
         editar_ficha = botao("Editar", "ghost")
         remover_ficha = botao("Remover", "perigo")
+        foto_ficha = botao("Foto", "ghost")
         editar_ficha.clicked.connect(self._editar)
         remover_ficha.clicked.connect(self._remover)
+        foto_ficha.clicked.connect(self._trocar_foto)
         self.botao_editar_detalhe = editar_ficha
         self.botao_remover_detalhe = remover_ficha
+        self.botao_foto_detalhe = foto_ficha
         acoes.addWidget(editar_ficha)
+        acoes.addWidget(foto_ficha)
         acoes.addWidget(remover_ficha)
         acoes.addStretch(1)
         detalhe.addLayout(acoes)
@@ -263,6 +268,7 @@ class FuncionariosView(QWidget):
         aplicar_icone(self.botao_remover, "user-minus")
         aplicar_icone(self.botao_editar_detalhe, "edit-2")
         aplicar_icone(self.botao_remover_detalhe, "trash-2")
+        aplicar_icone(self.botao_foto_detalhe, "upload")
 
     def refresh(self):
         funcionarios = self.contexto.funcionarios.listar()
@@ -315,7 +321,9 @@ class FuncionariosView(QWidget):
             return
         self._detalhe_id = funcionario.id
         self.tabela.selectRow(item.row())
-        self.foto_detalhe.setPixmap(gerar_avatar(funcionario.nome, 56))
+        self.foto_detalhe.setPixmap(
+            foto_ou_avatar(funcionario.foto, funcionario.nome, 56)
+        )
         self.rotulo_detalhe_nome.setText(funcionario.nome)
         self.rotulo_detalhe_grupo.setText(
             ", ".join(funcionario.grupos) or "—"
@@ -456,6 +464,21 @@ class FuncionariosView(QWidget):
             return
         self.refresh()
         self.ao_notificar(f"Funcionário {funcionario.nome} atualizado")
+
+    def _trocar_foto(self):
+        funcionario_id = self._detalhe_id
+        if funcionario_id is None:
+            return
+        if not auth.pedir_autenticacao(self.contexto, self):
+            return
+        caminho = escolher_foto(
+            self, self.contexto.diretorio_dados / "fotos", funcionario_id
+        )
+        if not caminho:
+            return
+        self.contexto.funcionarios.atualizar(funcionario_id, {"foto": caminho})
+        self.refresh()
+        self.ao_notificar("Foto do funcionário atualizada")
 
     def _remover(self):
         funcionario_id = self._selecionado()

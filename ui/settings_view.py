@@ -14,10 +14,11 @@ from PySide6.QtWidgets import (
 
 from core.paths import salvar_pastas
 from ui import auth
+from ui.avatar import foto_ou_avatar
 from ui.auth import TrocarSenhaDialog
-from ui.avatar import gerar_avatar
 from ui.dialogs import AlterarPastasDialog
 from ui.icons import aplicar_icone
+from ui.photo import escolher_foto
 from ui.theme import PALETA
 from ui.widgets import botao, cartao, rotulo
 
@@ -122,12 +123,10 @@ class ConfiguracoesView(QWidget):
         layout = QVBoxLayout(quadro)
         layout.setContentsMargins(14, 12, 14, 14)
         layout.setSpacing(8)
-        layout.addWidget(rotulo("Conta offline", "secao"))
         self.rotulo_conta = rotulo("", "muted")
         self.rotulo_conta.setWordWrap(True)
         self.foto_conta = QLabel()
         self.foto_conta.setFixedSize(48, 48)
-        self.foto_conta.hide()
         linha_conta = QHBoxLayout()
         linha_conta.setSpacing(10)
         linha_conta.addWidget(self.foto_conta)
@@ -151,21 +150,16 @@ class ConfiguracoesView(QWidget):
         self.botao_trocar_senha = botao("Alterar senha", "ghost")
         aplicar_icone(self.botao_trocar_senha, "edit-2")
         self.botao_trocar_senha.clicked.connect(self._trocar_senha)
+        self.botao_foto_conta = botao("Foto", "ghost")
+        aplicar_icone(self.botao_foto_conta, "upload")
+        self.botao_foto_conta.clicked.connect(self._trocar_foto)
         linha.addWidget(self.campo_conta_nome)
         linha.addWidget(self.campo_conta_senha)
         linha.addWidget(self.botao_conta)
         linha.addWidget(self.botao_trocar_senha)
+        linha.addWidget(self.botao_foto_conta)
         linha.addStretch(1)
         layout.addLayout(linha)
-        ajuda_conta = rotulo(
-            "A conta valida ações sensíveis: voltar no histórico, remover "
-            "funcionários, salvar regras, importar dados e alterar pastas. "
-            "Só o hash da senha é guardado.",
-            "muted",
-        )
-        ajuda_conta.setWordWrap(True)
-        self.rotulo_conta_ajuda = ajuda_conta
-        layout.addWidget(ajuda_conta)
         self._atualizar_conta()
         return quadro
 
@@ -173,10 +167,10 @@ class ConfiguracoesView(QWidget):
         criada = self.contexto.conta.criada()
         if criada:
             usuario = self.contexto.conta.usuario()
-            self.rotulo_conta.setText(
-                f"Conta: {usuario} · senha protege as ações sensíveis"
+            self.rotulo_conta.setText(f"Conta: {usuario}")
+            self.foto_conta.setPixmap(
+                foto_ou_avatar(self.contexto.conta.foto(), usuario, 48)
             )
-            self.foto_conta.setPixmap(gerar_avatar(usuario, 48))
             self.foto_conta.show()
         else:
             self.rotulo_conta.setText("Nenhuma conta criada")
@@ -185,7 +179,16 @@ class ConfiguracoesView(QWidget):
         self.campo_conta_senha.setVisible(not criada)
         self.botao_conta.setVisible(not criada)
         self.botao_trocar_senha.setVisible(criada)
+        self.botao_foto_conta.setVisible(criada)
         self.rotulo_conta_erro.setText("")
+
+    def _trocar_foto(self):
+        caminho = escolher_foto(self, self.contexto.diretorio_dados, "foto_conta")
+        if not caminho:
+            return
+        self.contexto.conta.definir_foto(caminho)
+        self._atualizar_conta()
+        self.ao_notificar("Foto da conta atualizada")
 
     def _salvar_conta(self):
         try:
@@ -297,6 +300,7 @@ class ConfiguracoesView(QWidget):
         aplicar_icone(self.botao_alterar_pastas, "folder")
         aplicar_icone(self.botao_conta, "user-plus")
         aplicar_icone(self.botao_trocar_senha, "edit-2")
+        aplicar_icone(self.botao_foto_conta, "upload")
 
     def _abrir_pasta(self, caminho):
         caminho.mkdir(parents=True, exist_ok=True)

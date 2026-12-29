@@ -56,6 +56,7 @@ class Funcionario:
     sexo: str = ""
     grupos: list = field(default_factory=list)
     ativo: bool = True
+    foto: str = ""
 
     @classmethod
     def de_dict(cls, dados):
@@ -66,6 +67,7 @@ class Funcionario:
             sexo=str(dados.get("sexo") or ""),
             grupos=[str(item) for item in grupos],
             ativo=bool(dados.get("ativo", True)),
+            foto=str(dados.get("foto") or ""),
         )
 
     def para_dict(self):
@@ -75,6 +77,7 @@ class Funcionario:
             "sexo": self.sexo,
             "grupos": list(self.grupos),
             "ativo": self.ativo,
+            "foto": self.foto,
         }
 
 

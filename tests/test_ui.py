@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 from main import aplicar_escala_ui
 from ui.about_view import SobreView
 from ui.auth import EntrarDialog, pedir_autenticacao
+from ui.avatar import gerar_avatar
 from ui.data_view import DadosView
 from ui.dialogs import (
     AlterarPastasDialog,
@@ -859,6 +860,136 @@ def test_dialogo_alterar_pastas(qapp, contexto):
     dialogo.campo_dados.setText("/tmp/novos-dados")
     dialogo.campo_transferencia.setText("/tmp/nova-transfer")
     assert dialogo.pastas() == ("/tmp/novos-dados", "/tmp/nova-transfer")
+
+
+def test_avatar_gerado_pelo_nome(qapp):
+    primeiro = gerar_avatar("Ana Castro", 48)
+    repetido = gerar_avatar("Ana Castro", 48)
+    outro = gerar_avatar("Joao Souza", 48)
+    assert not primeiro.isNull()
+    assert primeiro.width() == 48
+    assert primeiro.height() == 48
+    assert primeiro.toImage() == repetido.toImage()
+    assert primeiro.toImage() != outro.toImage()
+    assert gerar_avatar("", 48).width() == 48
+
+
+def test_cartao_conta_sem_texto_vazado(qapp, contexto, monkeypatch):
+    monkeypatch.setattr("core.auth.time.sleep", lambda segundos: None)
+    vista = ConfiguracoesView(contexto)
+    vista.resize(700, 500)
+    vista.show()
+    qapp.processEvents()
+    assert vista.rotulo_conta.wordWrap()
+    assert vista.rotulo_conta_ajuda.wordWrap()
+    for texto in (vista.rotulo_conta, vista.rotulo_conta_ajuda):
+        canto = texto.mapTo(vista, QPoint(0, 0)).x() + texto.width()
+        assert canto <= vista.width()
+    assert vista.foto_conta.isHidden()
+    contexto.conta.criar("joao", "senha-secreta")
+    vista._atualizar_conta()
+    assert not vista.foto_conta.isHidden()
+    assert not vista.foto_conta.pixmap().isNull()
+    assert vista.foto_conta.pixmap().width() == 48
+    assert "joao" in vista.rotulo_conta.text()
+    vista.close()
+
+
+def test_ficha_com_editar_e_remover(qapp, contexto, equipe, monkeypatch):
+    monkeypatch.setattr(
+        "ui.auth.pedir_autenticacao", lambda *args, **kwargs: True
+    )
+    vista = FuncionariosView(contexto)
+    vista.show()
+    qapp.processEvents()
+    vista.tabela.itemClicked.emit(vista.tabela.item(0, 0))
+    qapp.processEvents()
+    assert not vista.cartao_detalhe.isHidden()
+    assert not vista.botao_editar_detalhe.isHidden()
+    assert not vista.botao_remover_detalhe.isHidden()
+    assert not vista.botao_editar_detalhe.icon().isNull()
+    assert not vista.botao_remover_detalhe.icon().isNull()
+    assert not vista.foto_detalhe.pixmap().isNull()
+
+    class DialogoFalso:
+        def __init__(self, funcionario=None, parent=None):
+            self.funcionario = funcionario
+
+        def exec(self):
+            return True
+
+        def dados(self):
+            return {
+                "nome": "Ana Editada" if self.funcionario else "Novo Nome",
+                "sexo": "F",
+                "grupos": ["caixa"],
+                "ativo": True,
+            }
+
+    monkeypatch.setattr("ui.employees_view.FuncionarioDialog", DialogoFalso)
+    monkeypatch.setattr(
+        "ui.employees_view.QMessageBox.question",
+        lambda *args, **kwargs: QMessageBox.Yes,
+    )
+    id_ficha = vista._detalhe_id
+    vista.botao_editar_detalhe.click()
+    assert contexto.funcionarios.obter(id_ficha).nome == "Ana Editada"
+    assert not vista.cartao_detalhe.isHidden()
+    assert vista.rotulo_detalhe_nome.text() == "Ana Editada"
+    total = len(contexto.funcionarios.listar())
+    vista.botao_remover_detalhe.click()
+    assert len(contexto.funcionarios.listar()) == total - 1
+    assert contexto.funcionarios.obter(id_ficha) is None
+    assert vista.cartao_detalhe.isHidden()
+    vista.close()
+
+
+def test_adicionar_e_editar_funcionario_pedem_login(
+    qapp, contexto, equipe, monkeypatch
+):
+    monkeypatch.setattr(
+        "ui.auth.pedir_autenticacao", lambda *args, **kwargs: False
+    )
+    vista = FuncionariosView(contexto)
+    vista._adicionar()
+    assert len(contexto.funcionarios.listar()) == 6
+    vista.tabela.selectRow(0)
+    vista._editar()
+    assert contexto.funcionarios.obter(equipe["ana"]).nome == "Ana"
+
+    class DialogoFalso:
+        def __init__(self, funcionario=None, parent=None):
+            self.funcionario = funcionario
+
+        def exec(self):
+            return True
+
+        def dados(self):
+            return {
+                "nome": "Ana Editada" if self.funcionario else "Novo Nome",
+                "sexo": "F",
+                "grupos": ["caixa"],
+                "ativo": True,
+            }
+
+    monkeypatch.setattr(
+        "ui.auth.pedir_autenticacao", lambda *args, **kwargs: True
+    )
+    monkeypatch.setattr("ui.employees_view.FuncionarioDialog", DialogoFalso)
+    vista._adicionar()
+    nomes = [item.nome for item in contexto.funcionarios.listar()]
+    assert "Novo Nome" in nomes
+    assert len(contexto.funcionarios.listar()) == 7
+    linha_ana = next(
+        linha
+        for linha in range(vista.tabela.rowCount())
+        if vista.tabela.item(linha, 0).text() == "Ana"
+    )
+    vista.tabela.selectRow(linha_ana)
+    vista._editar()
+    nomes = [item.nome for item in contexto.funcionarios.listar()]
+    assert "Ana Editada" in nomes
+    assert "Ana" not in nomes
 
 
 def test_configuracoes_no_fundo_da_barra(qapp, contexto):

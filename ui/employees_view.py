@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from core.models import DIAS_SIGLAS, SEXOS
 from ui import auth
+from ui.avatar import gerar_avatar
 from ui.icons import aplicar_icone
 from ui.theme import PALETA
 from ui.widgets import botao, cartao, rotulo
@@ -137,7 +138,6 @@ class FuncionariosView(QWidget):
         topo.addWidget(editar)
         topo.addWidget(remover)
         layout.addLayout(topo)
-        self.atualizar_icones()
 
         self.tabela = QTableWidget()
         self.tabela.setColumnCount(4)
@@ -183,12 +183,18 @@ class FuncionariosView(QWidget):
         cabecalho.addWidget(fechar)
         detalhe.addLayout(cabecalho)
 
+        topo_ficha = QHBoxLayout()
+        topo_ficha.setSpacing(12)
+        self.foto_detalhe = QLabel()
+        self.foto_detalhe.setFixedSize(56, 56)
+        topo_ficha.addWidget(self.foto_detalhe)
         self.rotulo_detalhe_nome = rotulo("", "")
         fonte_nome = QFont()
         fonte_nome.setPointSize(15)
         fonte_nome.setBold(True)
         self.rotulo_detalhe_nome.setFont(fonte_nome)
-        detalhe.addWidget(self.rotulo_detalhe_nome)
+        topo_ficha.addWidget(self.rotulo_detalhe_nome, 1)
+        detalhe.addLayout(topo_ficha)
 
         detalhe.addWidget(_separador())
 
@@ -231,15 +237,32 @@ class FuncionariosView(QWidget):
             self.rotulos_dias.append(marca)
         self.dias_detalhe.addStretch(1)
 
+        acoes = QHBoxLayout()
+        acoes.setSpacing(8)
+        editar_ficha = botao("Editar", "ghost")
+        remover_ficha = botao("Remover", "perigo")
+        editar_ficha.clicked.connect(self._editar)
+        remover_ficha.clicked.connect(self._remover)
+        self.botao_editar_detalhe = editar_ficha
+        self.botao_remover_detalhe = remover_ficha
+        acoes.addWidget(editar_ficha)
+        acoes.addWidget(remover_ficha)
+        acoes.addStretch(1)
+        detalhe.addLayout(acoes)
+
         self.cartao_detalhe.hide()
         self._criar_overlay()
         self.detalhe_aberto = False
+        self._detalhe_id = None
+        self.atualizar_icones()
         self.refresh()
 
     def atualizar_icones(self):
         aplicar_icone(self.botao_adicionar, "user-plus")
         aplicar_icone(self.botao_editar, "edit-2")
         aplicar_icone(self.botao_remover, "user-minus")
+        aplicar_icone(self.botao_editar_detalhe, "edit-2")
+        aplicar_icone(self.botao_remover_detalhe, "trash-2")
 
     def refresh(self):
         funcionarios = self.contexto.funcionarios.listar()
@@ -257,10 +280,22 @@ class FuncionariosView(QWidget):
                     item.setForeground(Qt.gray)
                 self.tabela.setItem(linha, coluna, item)
             self.tabela.item(linha, 0).setData(Qt.UserRole, funcionario.id)
-        if self.detalhe_aberto and self.tabela.currentRow() >= 0:
-            item = self.tabela.item(self.tabela.currentRow(), 0)
-            if item is not None:
+        if self.detalhe_aberto:
+            self._atualizar_detalhe()
+
+    def _atualizar_detalhe(self):
+        if not self._detalhe_id:
+            self._fechar_detalhe()
+            return
+        if self.contexto.funcionarios.obter(self._detalhe_id) is None:
+            self._fechar_detalhe()
+            return
+        for linha in range(self.tabela.rowCount()):
+            item = self.tabela.item(linha, 0)
+            if item is not None and item.data(Qt.UserRole) == self._detalhe_id:
                 self._mostrar_detalhe(item)
+                return
+        self._fechar_detalhe()
 
     def _selecionado(self):
         linha = self.tabela.currentRow()
@@ -278,6 +313,9 @@ class FuncionariosView(QWidget):
         if funcionario is None:
             self._fechar_detalhe()
             return
+        self._detalhe_id = funcionario.id
+        self.tabela.selectRow(item.row())
+        self.foto_detalhe.setPixmap(gerar_avatar(funcionario.nome, 56))
         self.rotulo_detalhe_nome.setText(funcionario.nome)
         self.rotulo_detalhe_grupo.setText(
             ", ".join(funcionario.grupos) or "—"
@@ -384,6 +422,8 @@ class FuncionariosView(QWidget):
         )
 
     def _adicionar(self):
+        if not auth.pedir_autenticacao(self.contexto, self):
+            return
         dialogo = FuncionarioDialog(parent=self)
         if not dialogo.exec():
             return
@@ -403,6 +443,8 @@ class FuncionariosView(QWidget):
             return
         funcionario = self.contexto.funcionarios.obter(funcionario_id)
         if funcionario is None:
+            return
+        if not auth.pedir_autenticacao(self.contexto, self):
             return
         dialogo = FuncionarioDialog(funcionario, parent=self)
         if not dialogo.exec():
@@ -435,5 +477,7 @@ class FuncionariosView(QWidget):
         if resposta != QMessageBox.Yes:
             return
         self.contexto.funcionarios.remover(funcionario_id)
+        if self.detalhe_aberto:
+            self._fechar_detalhe()
         self.refresh()
         self.ao_notificar(f"Funcionário {funcionario.nome} removido")

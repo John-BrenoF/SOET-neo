@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from core.paths import salvar_pastas
 from ui import auth
 from ui.auth import TrocarSenhaDialog
+from ui.avatar import gerar_avatar
 from ui.dialogs import AlterarPastasDialog
 from ui.icons import aplicar_icone
 from ui.theme import PALETA
@@ -123,8 +124,17 @@ class ConfiguracoesView(QWidget):
         layout.setSpacing(8)
         layout.addWidget(rotulo("Conta offline", "secao"))
         self.rotulo_conta = rotulo("", "muted")
-        layout.addWidget(self.rotulo_conta)
+        self.rotulo_conta.setWordWrap(True)
+        self.foto_conta = QLabel()
+        self.foto_conta.setFixedSize(48, 48)
+        self.foto_conta.hide()
+        linha_conta = QHBoxLayout()
+        linha_conta.setSpacing(10)
+        linha_conta.addWidget(self.foto_conta)
+        linha_conta.addWidget(self.rotulo_conta, 1)
+        layout.addLayout(linha_conta)
         self.rotulo_conta_erro = rotulo("", "muted")
+        self.rotulo_conta_erro.setWordWrap(True)
         self.rotulo_conta_erro.setStyleSheet(f"color: {PALETA['ERRO']};")
         layout.addWidget(self.rotulo_conta_erro)
         linha = QHBoxLayout()
@@ -147,25 +157,30 @@ class ConfiguracoesView(QWidget):
         linha.addWidget(self.botao_trocar_senha)
         linha.addStretch(1)
         layout.addLayout(linha)
-        layout.addWidget(
-            rotulo(
-                "A conta valida ações sensíveis: voltar no histórico, remover "
-                "funcionários, salvar regras, importar dados e alterar pastas. "
-                "Só o hash da senha é guardado.",
-                "muted",
-            )
+        ajuda_conta = rotulo(
+            "A conta valida ações sensíveis: voltar no histórico, remover "
+            "funcionários, salvar regras, importar dados e alterar pastas. "
+            "Só o hash da senha é guardado.",
+            "muted",
         )
+        ajuda_conta.setWordWrap(True)
+        self.rotulo_conta_ajuda = ajuda_conta
+        layout.addWidget(ajuda_conta)
         self._atualizar_conta()
         return quadro
 
     def _atualizar_conta(self):
         criada = self.contexto.conta.criada()
         if criada:
+            usuario = self.contexto.conta.usuario()
             self.rotulo_conta.setText(
-                f"Conta: {self.contexto.conta.usuario()} · senha protege as ações sensíveis"
+                f"Conta: {usuario} · senha protege as ações sensíveis"
             )
+            self.foto_conta.setPixmap(gerar_avatar(usuario, 48))
+            self.foto_conta.show()
         else:
             self.rotulo_conta.setText("Nenhuma conta criada")
+            self.foto_conta.hide()
         self.campo_conta_nome.setVisible(not criada)
         self.campo_conta_senha.setVisible(not criada)
         self.botao_conta.setVisible(not criada)

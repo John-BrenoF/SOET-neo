@@ -1,7 +1,7 @@
 from datetime import date
 
 from PySide6.QtCore import QPoint
-from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QFrame, QLabel, QWidget
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFrame, QLabel, QWidget
 
 from ui.about_view import SobreView
 from ui.data_view import DadosView
@@ -9,6 +9,7 @@ from ui.dialogs import ExportarSemanaDialog
 from ui.employees_view import FuncionarioDialog, FuncionariosView
 from ui.main_window import MainWindow
 from ui.models_view import ModelosView
+from ui.notifications_view import NotificacoesView
 from ui.rules_view import RegraDialog, RestricoesView
 from ui.schedule_view import AgendaView
 from ui.settings_view import ConfiguracoesView
@@ -22,9 +23,10 @@ def test_janela_principal(qapp, contexto):
     janela = MainWindow(contexto)
     assert "SOET" in janela.windowTitle()
     assert not janela.windowIcon().isNull()
-    assert janela.paginas.count() == 7
-    assert len(janela.botoes_nav) == 7
+    assert janela.paginas.count() == 8
+    assert len(janela.botoes_nav) == 8
     assert [botao.text() for botao in janela.botoes_nav][3] == "Regras"
+    assert [botao.text() for botao in janela.botoes_nav][4] == "Notificações"
     assert all(not botao.icon().isNull() for botao in janela.botoes_nav)
     assert janela.findChild(QLabel, "logoApp") is not None
     assert janela.findChild(QLabel, "marca") is not None
@@ -120,6 +122,29 @@ def test_exportar_cancela_semana(qapp, contexto, equipe, monkeypatch):
     )
     vista._exportar()
     assert not chamados
+
+
+def test_salvar_semana(qapp, contexto, equipe, monkeypatch):
+    contexto.builder.gerar_intervalo(date(2026, 12, 14), date(2026, 12, 20), ["a"])
+    vista = criar_agenda(contexto, qapp)
+    confirmacoes = []
+    monkeypatch.setattr(
+        AgendaView,
+        "_confirmar",
+        lambda self, texto: confirmacoes.append(texto) or True,
+    )
+    mensagens = []
+    vista.mensagem.connect(mensagens.append)
+    vista._salvar_semana()
+    assert confirmacoes == ["Tem certeza?"]
+    pontos = contexto.historico.listar()
+    assert len(pontos) == 1
+    assert pontos[0]["rotulo"] == "Semana 14/12/2026 a 20/12/2026"
+    assert any("Ponto salvo" in texto for texto in mensagens)
+    monkeypatch.setattr(AgendaView, "_confirmar", lambda self, texto: False)
+    vista._semana_proxima()
+    vista._salvar_semana()
+    assert len(contexto.historico.listar()) == 1
 
 
 def test_agenda_clique_altera_funcionario(qapp, contexto, equipe):
@@ -266,16 +291,47 @@ def test_agenda_modelo_da_semana(qapp, contexto, equipe):
     assert vista.builder.resolver_dia(date(2026, 12, 14)) == [equipe["ana"]]
 
 
-def test_modelos_view_edicao(qapp, contexto, equipe):
+def test_modelos_view_blocos(qapp, contexto, equipe):
     vista = ModelosView(contexto)
-    marcas = vista.abas["a"].findChildren(QCheckBox)
-    assert len(marcas) == 42
-    marcas[0].setChecked(True)
-    assert contexto.modelos.obter("a").dias[0] == [equipe["john"]]
-    marcas[6].setChecked(True)
-    assert contexto.modelos.obter("a").dias[1] == [equipe["john"]]
-    marcas[0].setChecked(False)
-    assert contexto.modelos.obter("a").dias[0] == []
+    assert list(vista.blocos) == ["a", "b", "c", "d"]
+    assert vista.selecionado == "a"
+    assert vista.blocos["a"].isChecked()
+    assert vista.tabela.rowCount() == 6
+    assert vista.tabela.columnCount() == 7
+    assert vista.tabela.horizontalHeaderItem(0).text() == "Seg"
+    assert vista.tabela.item(0, 0).text() == "F"
+    vista.blocos["b"].click()
+    assert vista.selecionado == "b"
+    assert vista.blocos["b"].isChecked()
+    assert not vista.blocos["a"].isChecked()
+    vista.tabela.cellClicked.emit(0, 0)
+    assert contexto.modelos.obter("b").dias[0] == [equipe["john"]]
+    assert vista.tabela.item(0, 0).text() == "T"
+    vista.tabela.cellClicked.emit(0, 0)
+    assert contexto.modelos.obter("b").dias[0] == []
+    assert vista.tabela.item(0, 0).text() == "F"
+
+
+def test_notificacoes_view(qapp, contexto, equipe):
+    vista = NotificacoesView(contexto)
+    assert vista.tabela.rowCount() == 0
+    assert "Nenhum" in vista.resumo.text()
+    contexto.modelos.definir_dia("a", 0, [equipe["ana"]])
+    contexto.builder.gerar_intervalo(date(2026, 12, 14), date(2026, 12, 27), ["a", "a"])
+    vista.refresh()
+    assert vista.tabela.rowCount() > 0
+    tipos = {
+        vista.tabela.item(linha, 0).text()
+        for linha in range(vista.tabela.rowCount())
+    }
+    assert tipos == {"Folgas", "Domingos"}
+    avisos = [
+        vista.tabela.item(linha, 1).text()
+        for linha in range(vista.tabela.rowCount())
+    ]
+    assert any("Ana" in texto for texto in avisos)
+    assert any("esperado 2" in texto for texto in avisos)
+    assert "aviso(s)" in vista.resumo.text()
 
 
 def test_funcionarios_view(qapp, contexto, equipe):
@@ -335,3 +391,30 @@ def test_dados_view(qapp, contexto, equipe):
     vista._exportar_dados()
     assert "funcionarios.json" in contexto.transfer.disponiveis()
     assert any("exportado" in texto for texto in mensagens)
+
+
+def test_dados_historico(qapp, contexto, equipe, monkeypatch):
+    contexto.historico.salvar("Semana 14/12/2026 a 20/12/2026")
+    contexto.funcionarios.atualizar(equipe["ana"], {"nome": "Ana Alterada"})
+    mensagens = []
+    vista = DadosView(contexto, ao_notificar=mensagens.append)
+    assert vista.tabela_historico.rowCount() == 1
+    assert "Semana 14/12/2026" in vista.tabela_historico.item(0, 0).text()
+    vista.tabela_historico.selectRow(0)
+    confirmacoes = []
+    monkeypatch.setattr(
+        DadosView,
+        "_confirmar",
+        lambda self, texto: confirmacoes.append(texto) or True,
+    )
+    emitidos = []
+    vista.dados_importados.connect(lambda: emitidos.append(True))
+    vista._voltar_historico()
+    assert confirmacoes == ["Deseja voltar para um ponto antigo?"]
+    assert contexto.funcionarios.obter(equipe["ana"]).nome == "Ana"
+    assert emitidos
+    assert any("restaurado" in texto for texto in mensagens)
+    monkeypatch.setattr(DadosView, "_confirmar", lambda self, texto: False)
+    contexto.funcionarios.atualizar(equipe["ana"], {"nome": "Outro Nome"})
+    vista._voltar_historico()
+    assert contexto.funcionarios.obter(equipe["ana"]).nome == "Outro Nome"

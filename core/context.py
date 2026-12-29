@@ -2,6 +2,7 @@ from pathlib import Path
 
 from core.config_store import ConfigStore
 from core.employees_store import FuncionarioStore
+from core.history_store import HistoricoStore
 from core.models_store import ModeloStore
 from core.paths import diretorio_dados, diretorio_transferencia, preparar_diretorios
 from core.rules_store import RegraStore
@@ -25,5 +26,6 @@ class AppContext:
         self.escala = EscalaStore(dados / "escala.json")
         self.regras = RegraStore(dados / "regras.json")
         self.config = ConfigStore(dados / "config.json")
+        self.historico = HistoricoStore(dados)
         self.builder = EscalaBuilder(self.funcionarios, self.modelos, self.escala, self.config)
         self.transfer = Transferencia(dados, transferencia)

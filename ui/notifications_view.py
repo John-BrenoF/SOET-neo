@@ -1,0 +1,60 @@
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QHBoxLayout,
+    QHeaderView,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from core.notifications import NotificacoesEngine
+from ui.widgets import botao, cartao, rotulo
+
+
+class NotificacoesView(QWidget):
+    def __init__(self, contexto, parent=None):
+        super().__init__(parent)
+        self.contexto = contexto
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(10)
+        topo = QHBoxLayout()
+        topo.setSpacing(8)
+        topo.addWidget(rotulo("Notificações", "titulo"))
+        topo.addStretch(1)
+        self.resumo = rotulo("", "muted")
+        topo.addWidget(self.resumo)
+        atualizar = botao("Atualizar", "ghost")
+        atualizar.clicked.connect(self.refresh)
+        topo.addWidget(atualizar)
+        layout.addLayout(topo)
+
+        quadro = cartao()
+        interna = QVBoxLayout(quadro)
+        interna.setContentsMargins(14, 12, 14, 14)
+        interna.setSpacing(8)
+        interna.addWidget(rotulo("Avisos da escala", "secao"))
+        self.tabela = QTableWidget(0, 2)
+        self.tabela.setHorizontalHeaderLabels(["Tipo", "Aviso"])
+        self.tabela.verticalHeader().setVisible(False)
+        self.tabela.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.tabela.setSelectionMode(QAbstractItemView.NoSelection)
+        self.tabela.setShowGrid(False)
+        cabecalho = self.tabela.horizontalHeader()
+        cabecalho.setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        cabecalho.setSectionResizeMode(1, QHeaderView.Stretch)
+        interna.addWidget(self.tabela)
+        layout.addWidget(quadro, 1)
+        self.refresh()
+
+    def refresh(self):
+        avisos = NotificacoesEngine(self.contexto).verificar()
+        self.tabela.setRowCount(len(avisos))
+        for linha, aviso in enumerate(avisos):
+            self.tabela.setItem(linha, 0, QTableWidgetItem(aviso["tipo"]))
+            self.tabela.setItem(linha, 1, QTableWidgetItem(aviso["mensagem"]))
+        if avisos:
+            self.resumo.setText(f"{len(avisos)} aviso(s)")
+        else:
+            self.resumo.setText("Nenhum aviso")

@@ -1,101 +1,162 @@
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
-    QCheckBox,
-    QGridLayout,
+    QAbstractItemView,
     QHBoxLayout,
-    QLabel,
-    QScrollArea,
-    QTabWidget,
+    QHeaderView,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from core.models import DIAS_NOMES, SIGLAS_MODELO
-from ui.widgets import rotulo
+from core.models import DIAS_SIGLAS, SIGLAS_MODELO
+from ui.theme import PALETA
+from ui.widgets import botao, cartao, rotulo
 
 
 class ModelosView(QWidget):
     def __init__(self, contexto, parent=None):
         super().__init__(parent)
         self.contexto = contexto
-        self.abas = {}
+        self.selecionado = SIGLAS_MODELO[0]
+        self.blocos = {}
+        self.contagens = {}
+        self.funcionarios_visiveis = []
+        self.tabela = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 14, 16, 14)
         layout.setSpacing(10)
         topo = QHBoxLayout()
+        topo.setSpacing(8)
         topo.addWidget(rotulo("Modelos de semana", "titulo"))
         topo.addStretch(1)
-        dica = rotulo(
-            "Cada modelo define quem trabalha em cada dia da semana.", "muted"
-        )
-        topo.addWidget(dica)
-        layout.addLayout(topo)
-        self.tabs = QTabWidget()
-        layout.addWidget(self.tabs, 1)
-        self.reconstruir()
-
-    def reconstruir(self):
-        self.tabs.clear()
-        self.abas.clear()
-        for sigla in SIGLAS_MODELO:
-            pagina = self._construir_aba(sigla)
-            self.abas[sigla] = pagina
-            self.tabs.addTab(pagina, sigla.upper())
-
-    def _construir_aba(self, sigla):
-        funcionarios = self.contexto.funcionarios.ativos()
-        modelo = self.contexto.modelos.obter(sigla)
-        pagina = QWidget()
-        layout = QVBoxLayout(pagina)
-        layout.setContentsMargins(0, 10, 0, 0)
-        layout.setSpacing(6)
-        if not funcionarios:
-            layout.addWidget(
-                rotulo("Cadastre funcionários para editar os modelos.", "muted")
+        topo.addWidget(
+            rotulo(
+                "Clique em um bloco para ver o esquema de folgas e trabalho.",
+                "muted",
             )
-            layout.addStretch(1)
-            return pagina
-        conteudo = QWidget()
-        interna = QVBoxLayout(conteudo)
-        interna.setContentsMargins(0, 0, 6, 0)
-        interna.setSpacing(6)
-        for indice, nome in enumerate(DIAS_NOMES):
-            linha = QHBoxLayout()
-            linha.setSpacing(12)
-            rotulo_dia = QLabel(nome)
-            rotulo_dia.setFixedWidth(110)
-            rotulo_dia.setStyleSheet("font-weight: 600;")
-            linha.addWidget(rotulo_dia)
-            grade = QGridLayout()
-            grade.setContentsMargins(0, 0, 0, 0)
-            grade.setHorizontalSpacing(12)
-            grade.setVerticalSpacing(4)
-            trabalhando = set(modelo.dias[indice])
-            for posicao, funcionario in enumerate(funcionarios):
-                marca = QCheckBox(funcionario.nome)
-                marca.setChecked(funcionario.id in trabalhando)
-                marca.toggled.connect(
-                    lambda marcado, d=indice, f=funcionario.id: self._alternar(
-                        sigla, d, f, marcado
-                    )
-                )
-                grade.addWidget(marca, posicao // 3, posicao % 3)
-            linha.addLayout(grade, 1)
-            interna.addLayout(linha)
-        interna.addStretch(1)
-        area = QScrollArea()
-        area.setWidgetResizable(True)
-        area.setWidget(conteudo)
-        layout.addWidget(area, 1)
-        return pagina
+        )
+        layout.addLayout(topo)
 
-    def _alternar(self, sigla, dia_indice, funcionario_id, marcado):
-        modelo = self.contexto.modelos.obter(sigla)
-        dia = list(modelo.dias[dia_indice])
-        if marcado and funcionario_id not in dia:
-            dia.append(funcionario_id)
-        elif not marcado and funcionario_id in dia:
-            dia.remove(funcionario_id)
-        self.contexto.modelos.definir_dia(sigla, dia_indice, dia)
+        linha_blocos = QHBoxLayout()
+        linha_blocos.setSpacing(10)
+        for sigla in SIGLAS_MODELO:
+            bloco = botao("", "blocoModelo")
+            bloco.setCheckable(True)
+            bloco.clicked.connect(lambda _, s=sigla: self.selecionar(s))
+            interno = QVBoxLayout(bloco)
+            interno.setContentsMargins(10, 12, 10, 12)
+            interno.setSpacing(2)
+            letra = rotulo(sigla.upper())
+            letra.setAlignment(Qt.AlignCenter)
+            letra.setStyleSheet("font-size: 26px; font-weight: 700;")
+            interno.addWidget(letra)
+            nome = rotulo(f"Modelo {sigla.upper()}", "muted")
+            nome.setAlignment(Qt.AlignCenter)
+            interno.addWidget(nome)
+            contagem = rotulo("", "muted")
+            contagem.setAlignment(Qt.AlignCenter)
+            interno.addWidget(contagem)
+            self.blocos[sigla] = bloco
+            self.contagens[sigla] = contagem
+            linha_blocos.addWidget(bloco, 1)
+        layout.addLayout(linha_blocos)
+
+        self.quadro_detalhe = cartao()
+        self.detalhe = QVBoxLayout(self.quadro_detalhe)
+        self.detalhe.setContentsMargins(14, 12, 14, 14)
+        self.detalhe.setSpacing(8)
+        layout.addWidget(self.quadro_detalhe, 1)
+        self.selecionar(SIGLAS_MODELO[0])
+
+    def selecionar(self, sigla):
+        self.selecionado = sigla
+        for atual, bloco in self.blocos.items():
+            bloco.setChecked(atual == sigla)
+        self.refresh()
 
     def refresh(self):
-        self.reconstruir()
+        self._atualizar_contagens()
+        self._reconstruir_detalhe()
+
+    def _atualizar_contagens(self):
+        funcionarios = self.contexto.funcionarios.ativos()
+        modelos = self.contexto.modelos.listar()
+        for sigla in SIGLAS_MODELO:
+            modelo = modelos[sigla]
+            contagens = []
+            for dia in range(7):
+                trabalhando = set(modelo.dias[dia])
+                contagens.append(
+                    str(sum(1 for item in funcionarios if item.id in trabalhando))
+                )
+            self.contagens[sigla].setText(" · ".join(contagens))
+
+    def _reconstruir_detalhe(self):
+        while self.detalhe.count():
+            item = self.detalhe.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.hide()
+                widget.deleteLater()
+        self.tabela = None
+        self.detalhe.addWidget(
+            rotulo(
+                f"Modelo {self.selecionado.upper()} · esquema de folgas e trabalho",
+                "secao",
+            )
+        )
+        funcionarios = self.contexto.funcionarios.ativos()
+        if not funcionarios:
+            self.detalhe.addWidget(
+                rotulo("Cadastre funcionários para ver o esquema.", "muted")
+            )
+            return
+        modelo = self.contexto.modelos.obter(self.selecionado)
+        self.funcionarios_visiveis = funcionarios
+        self.tabela = QTableWidget(len(funcionarios), 7)
+        self.tabela.setHorizontalHeaderLabels(DIAS_SIGLAS)
+        self.tabela.setVerticalHeaderLabels(
+            [item.nome for item in funcionarios]
+        )
+        self.tabela.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.tabela.setSelectionMode(QAbstractItemView.NoSelection)
+        self.tabela.verticalHeader().setSectionResizeMode(
+            QHeaderView.ResizeToContents
+        )
+        self.tabela.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.tabela.cellClicked.connect(self._celula_clicada)
+        for linha, funcionario in enumerate(funcionarios):
+            for dia in range(7):
+                self._preencher(
+                    linha, dia, funcionario.id in set(modelo.dias[dia])
+                )
+        self.detalhe.addWidget(self.tabela, 1)
+        self.detalhe.addWidget(
+            rotulo(
+                "Clique em uma célula para alternar entre trabalho (T) e folga (F).",
+                "muted",
+            )
+        )
+
+    def _preencher(self, linha, dia, trabalhando):
+        item = QTableWidgetItem("T" if trabalhando else "F")
+        item.setTextAlignment(Qt.AlignCenter)
+        fundo = PALETA["TRABALHO"] if trabalhando else PALETA["FOLGA"]
+        texto = PALETA["TRABALHO_TEXTO"] if trabalhando else PALETA["FOLGA_TEXTO"]
+        item.setBackground(QBrush(QColor(fundo)))
+        item.setForeground(QBrush(QColor(texto)))
+        self.tabela.setItem(linha, dia, item)
+
+    def _celula_clicada(self, linha, coluna):
+        funcionario = self.funcionarios_visiveis[linha]
+        modelo = self.contexto.modelos.obter(self.selecionado)
+        dia = list(modelo.dias[coluna])
+        if funcionario.id in dia:
+            dia.remove(funcionario.id)
+        else:
+            dia.append(funcionario.id)
+        self.contexto.modelos.definir_dia(self.selecionado, coluna, dia)
+        self._preencher(linha, coluna, funcionario.id in dia)
+        self._atualizar_contagens()

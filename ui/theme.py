@@ -98,6 +98,11 @@ QPushButton#nav { background: transparent; border: none; border-radius: 4px; tex
 QPushButton#nav:hover { background: @HOVER@; color: @TEXTO@; }
 QPushButton#nav:checked { background: @SELECIONADO@; color: @TEXTO@; font-weight: 600; }
 
+QPushButton#blocoModelo { background: @SUPERFICIE@; border: 1px solid @BORDA@; border-radius: 6px; padding: 12px 8px; min-height: 40px; font-weight: 500; }
+QPushButton#blocoModelo:hover { background: @HOVER@; border-color: @SUAVE@; }
+QPushButton#blocoModelo:checked { border: 2px solid @REALCE@; background: @SELECIONADO@; font-weight: 600; }
+QPushButton#blocoModelo:disabled { background: @SUPERFICIE@; border-color: @BORDA_SUTIL@; }
+
 QPushButton::menu-indicator { image: none; width: 0px; }
 
 QLineEdit, QComboBox, QSpinBox, QPlainTextEdit {

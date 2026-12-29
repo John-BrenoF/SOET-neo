@@ -19,6 +19,7 @@ from ui.data_view import DadosView
 from ui.employees_view import FuncionariosView
 from ui.icons import aplicar_icone
 from ui.models_view import ModelosView
+from ui.notifications_view import NotificacoesView
 from ui.rules_view import RestricoesView
 from ui.schedule_view import AgendaView
 from ui.settings_view import ConfiguracoesView
@@ -29,6 +30,7 @@ ITENS_NAVEGACAO = (
     ("Modelos", "modelos", "modelos-semanas"),
     ("Funcionários", "funcionarios", "funcionarios"),
     ("Regras", "restricoes", "restricoes"),
+    ("Notificações", "notificacoes", "notificacoes"),
     ("Dados", "dados", "dados"),
     ("Configurações", "configuracoes", "configs"),
     ("Sobre", "sobre", "sobre"),
@@ -98,6 +100,7 @@ class MainWindow(QMainWindow):
         self.modelos = ModelosView(contexto)
         self.funcionarios = FuncionariosView(contexto, ao_notificar=self._notificar)
         self.restricoes = RestricoesView(contexto, ao_notificar=self._notificar)
+        self.notificacoes = NotificacoesView(contexto)
         self.dados = DadosView(contexto, ao_notificar=self._notificar)
         self.configuracoes = ConfiguracoesView(
             contexto, ao_notificar=self._notificar
@@ -108,6 +111,7 @@ class MainWindow(QMainWindow):
             self.modelos,
             self.funcionarios,
             self.restricoes,
+            self.notificacoes,
             self.dados,
             self.configuracoes,
             self.sobre,

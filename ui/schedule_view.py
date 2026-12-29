@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMenu,
+    QMessageBox,
     QSpinBox,
     QStackedWidget,
     QTableWidget,
@@ -75,6 +76,10 @@ class AgendaView(QWidget):
         self.botao_gerar = botao("Gerar escala...", "ghost")
         self.botao_gerar.clicked.connect(self._gerar)
         topo.addWidget(self.botao_gerar)
+
+        self.botao_salvar = botao("Salvar semana", "ghost")
+        self.botao_salvar.clicked.connect(self._salvar_semana)
+        topo.addWidget(self.botao_salvar)
 
         self.botao_exportar = botao("Exportar Excel", "ghost")
         self.botao_exportar.clicked.connect(self._exportar)
@@ -597,3 +602,26 @@ class AgendaView(QWidget):
             "Planilha Excel (*.xlsx)",
         )
         return caminho
+
+    def _salvar_semana(self):
+        inicio = self.semana
+        fim = min(inicio + timedelta(days=6), PADRAO_DATA_FIM)
+        if not self._confirmar("Tem certeza?"):
+            return
+        texto = (
+            f"Semana {inicio.strftime('%d/%m/%Y')} a {fim.strftime('%d/%m/%Y')}"
+        )
+        self.contexto.historico.salvar(texto)
+        self.mensagem.emit(f"Ponto salvo: {texto}")
+
+    def _confirmar(self, texto):
+        return (
+            QMessageBox.question(
+                self,
+                "SOET",
+                texto,
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            == QMessageBox.Yes
+        )

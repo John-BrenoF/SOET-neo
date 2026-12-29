@@ -1,5 +1,5 @@
 from calendar import monthrange
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
@@ -36,6 +36,7 @@ class DadosView(QWidget):
 
         layout.addWidget(self._cartao_transferencia())
         layout.addWidget(self._cartao_excel())
+        layout.addWidget(self._cartao_historico())
         layout.addWidget(self._cartao_resumo())
         layout.addStretch(1)
         self.refresh()
@@ -102,6 +103,37 @@ class DadosView(QWidget):
         layout.addLayout(linha)
         return quadro
 
+    def _cartao_historico(self):
+        quadro = cartao()
+        layout = QVBoxLayout(quadro)
+        layout.setContentsMargins(14, 12, 14, 14)
+        layout.setSpacing(8)
+        layout.addWidget(rotulo("Histórico", "secao"))
+        self.rotulo_historico = rotulo(
+            'Crie pontos com "Salvar semana" na página Escala.', "muted"
+        )
+        layout.addWidget(self.rotulo_historico)
+        self.tabela_historico = QTableWidget(0, 2)
+        self.tabela_historico.setHorizontalHeaderLabels(["Ponto", "Data e hora"])
+        self.tabela_historico.verticalHeader().setVisible(False)
+        self.tabela_historico.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.tabela_historico.setSelectionBehavior(QTableWidget.SelectRows)
+        self.tabela_historico.setSelectionMode(QTableWidget.SingleSelection)
+        self.tabela_historico.setShowGrid(False)
+        self.tabela_historico.setMaximumHeight(150)
+        cabecalho = self.tabela_historico.horizontalHeader()
+        cabecalho.setSectionResizeMode(0, QHeaderView.Stretch)
+        cabecalho.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        layout.addWidget(self.tabela_historico)
+        voltar = botao("Voltar para ponto antigo", "subtle")
+        voltar.clicked.connect(self._voltar_historico)
+        linha = QHBoxLayout()
+        linha.setSpacing(8)
+        linha.addWidget(voltar)
+        linha.addStretch(1)
+        layout.addLayout(linha)
+        return quadro
+
     def _cartao_resumo(self):
         quadro = cartao()
         layout = QVBoxLayout(quadro)
@@ -139,6 +171,26 @@ class DadosView(QWidget):
         self.rotulo_edicao.setText(
             f"Edição liberada a partir de {data_inicio.strftime('%d/%m/%Y')}"
         )
+        pontos = self.contexto.historico.listar()
+        self.tabela_historico.setRowCount(len(pontos))
+        for linha, ponto in enumerate(pontos):
+            item = QTableWidgetItem(ponto["rotulo"])
+            item.setData(Qt.UserRole, ponto["id"])
+            self.tabela_historico.setItem(linha, 0, item)
+            self.tabela_historico.setItem(
+                linha, 1, QTableWidgetItem(self._formatar_momento(ponto["momento"]))
+            )
+        self.rotulo_historico.setText(
+            f"{len(pontos)} ponto(s) salvo(s) · "
+            'Crie pontos com "Salvar semana" na página Escala.'
+        )
+
+    @staticmethod
+    def _formatar_momento(momento):
+        try:
+            return datetime.fromisoformat(momento).strftime("%d/%m/%Y %H:%M")
+        except (TypeError, ValueError):
+            return momento or ""
 
     def _exportar_dados(self):
         copiados = self.contexto.transfer.exportar()
@@ -170,6 +222,40 @@ class DadosView(QWidget):
         self.refresh()
         self.ao_notificar(f"{len(importados)} arquivo(s) importado(s)")
         self.dados_importados.emit()
+
+    def _voltar_historico(self):
+        linha = self.tabela_historico.currentRow()
+        if linha < 0:
+            self.ao_notificar("Selecione um ponto no histórico")
+            return
+        item = self.tabela_historico.item(linha, 0)
+        identificador = item.data(Qt.UserRole) if item is not None else None
+        if not identificador:
+            self.ao_notificar("Selecione um ponto no histórico")
+            return
+        if not self._confirmar("Deseja voltar para um ponto antigo?"):
+            return
+        rotulo_ponto = item.text()
+        try:
+            self.contexto.historico.restaurar(identificador)
+        except ValueError as erro:
+            QMessageBox.warning(self, "SOET", str(erro))
+            return
+        self.refresh()
+        self.ao_notificar(f"Ponto restaurado: {rotulo_ponto}")
+        self.dados_importados.emit()
+
+    def _confirmar(self, texto):
+        return (
+            QMessageBox.question(
+                self,
+                "SOET",
+                texto,
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            == QMessageBox.Yes
+        )
 
     def _exportar_mes(self):
         ano = int(self.campo_ano.value())

@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 
 from core.excel_exporter import ExportadorExcel
 from core.models import DIAS_SIGLAS, MESES_NOMES, PADRAO_DATA_FIM, SIGLAS_MODELO
-from ui.dialogs import DiaDialog, GerarEscalaDialog
+from ui.dialogs import DiaDialog, ExportarSemanaDialog, GerarEscalaDialog
 from ui.icons import aplicar_icone
 from ui.theme import PALETA
 from ui.widgets import botao, cartao, rotulo
@@ -564,28 +564,36 @@ class AgendaView(QWidget):
         )
 
     def _exportar(self):
-        inicio, fim = self._periodo_visivel()
-        if inicio < self.builder.data_inicio:
-            inicio = self.builder.data_inicio
-        if self.modo_ano:
-            nome_padrao = f"escala-{self.ano}.xlsx"
-        else:
-            nome_padrao = f"escala-semana-{inicio.strftime('%d-%m-%Y')}.xlsx"
+        semanas = self.builder.semanas_do_intervalo(
+            self._limite_inicial(), self._limite_final()
+        )
+        if not semanas:
+            return
+        indice = semanas.index(self.semana) if self.semana in semanas else 0
+        dialogo = ExportarSemanaDialog(semanas, indice, self)
+        if not dialogo.exec():
+            return
+        inicio = dialogo.semana()
+        caminho = self._pedir_caminho(f"semana-{inicio.strftime('%Y%m%d')}.xlsx")
+        if not caminho:
+            return
+        if not caminho.lower().endswith(".xlsx"):
+            caminho += ".xlsx"
+        sigla = self.contexto.escala.modelo_da_semana(inicio)
+        ExportadorExcel().exportar_semana(
+            caminho,
+            inicio,
+            self.contexto.funcionarios.ativos(),
+            self.builder.resolver_dia,
+            f"Modelo {sigla.upper()}" if sigla else "",
+        )
+        self.mensagem.emit(f"Planilha exportada: {caminho}")
+
+    def _pedir_caminho(self, nome_padrao):
         caminho, _ = QFileDialog.getSaveFileName(
             self,
             "Exportar escala",
             str(Path.home() / nome_padrao),
             "Planilha Excel (*.xlsx)",
         )
-        if not caminho:
-            return
-        if not caminho.lower().endswith(".xlsx"):
-            caminho += ".xlsx"
-        ExportadorExcel().exportar_intervalo(
-            caminho,
-            inicio,
-            fim,
-            self.contexto.funcionarios.ativos(),
-            self.builder.resolver_dia,
-        )
-        self.mensagem.emit(f"Planilha exportada: {caminho}")
+        return caminho

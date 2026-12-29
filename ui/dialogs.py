@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 from PySide6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QDialog,
     QDialogButtonBox,
     QHBoxLayout,
@@ -113,3 +116,35 @@ class GerarEscalaDialog(QDialog):
 
     def sequencia_retornada(self):
         return getattr(self, "sequencia", ["a"])
+
+
+class ExportarSemanaDialog(QDialog):
+    def __init__(self, semanas, indice_padrao=0, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Baixar escala")
+        self.setMinimumWidth(440)
+        layout = QVBoxLayout(self)
+        layout.setSpacing(10)
+        layout.addWidget(rotulo("Escolha a semana para baixar", "titulo"))
+        self.combo = QComboBox()
+        for numero, inicio in enumerate(semanas, start=1):
+            fim = inicio + timedelta(days=6)
+            self.combo.addItem(
+                f"Semana {numero} · {inicio.strftime('%d/%m/%Y')} a "
+                f"{fim.strftime('%d/%m/%Y')}",
+                inicio,
+            )
+        if semanas:
+            self.combo.setCurrentIndex(
+                min(max(indice_padrao, 0), len(semanas) - 1)
+            )
+        layout.addWidget(self.combo)
+        botoes = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        botoes.button(QDialogButtonBox.Ok).setText("Baixar")
+        botoes.button(QDialogButtonBox.Cancel).setText("Cancelar")
+        botoes.accepted.connect(self.accept)
+        botoes.rejected.connect(self.reject)
+        layout.addWidget(botoes)
+
+    def semana(self):
+        return self.combo.currentData()

@@ -1,10 +1,11 @@
 from datetime import date
 
 from PySide6.QtCore import QPoint
-from PySide6.QtWidgets import QCheckBox, QDialog, QFrame, QLabel, QWidget
+from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QFrame, QLabel, QWidget
 
 from ui.about_view import SobreView
 from ui.data_view import DadosView
+from ui.dialogs import ExportarSemanaDialog
 from ui.employees_view import FuncionarioDialog, FuncionariosView
 from ui.main_window import MainWindow
 from ui.models_view import ModelosView
@@ -53,6 +54,72 @@ def test_agenda_grade_semanal(qapp, contexto, equipe):
     assert not vista.botao_modelos.icon().isNull()
     assert not vista.botao_gerar.icon().isNull()
     assert not vista.botao_exportar.icon().isNull()
+
+
+def test_dialogo_exportar_semana(qapp):
+    semanas = [date(2026, 12, 14), date(2026, 12, 21), date(2026, 12, 28)]
+    dialogo = ExportarSemanaDialog(semanas, 1)
+    assert dialogo.combo.count() == 3
+    assert dialogo.combo.currentIndex() == 1
+    assert dialogo.semana() == date(2026, 12, 21)
+    assert dialogo.combo.itemText(0) == "Semana 1 · 14/12/2026 a 20/12/2026"
+    botoes = dialogo.findChild(QDialogButtonBox)
+    assert botoes.button(QDialogButtonBox.Ok).text() == "Baixar"
+    assert botoes.button(QDialogButtonBox.Cancel).text() == "Cancelar"
+    vazio = ExportarSemanaDialog([], 0)
+    assert vazio.combo.count() == 0
+
+
+def test_exportar_pergunta_semana(qapp, contexto, equipe, tmp_path, monkeypatch):
+    contexto.builder.gerar_intervalo(date(2026, 12, 14), date(2026, 12, 20), ["a"])
+    vista = criar_agenda(contexto, qapp)
+    captura = {}
+
+    class DialogoFalso:
+        def __init__(self, semanas, indice, parent=None):
+            captura["semanas"] = semanas
+            captura["indice"] = indice
+
+        def exec(self):
+            return True
+
+        def semana(self):
+            return captura["semanas"][captura["indice"]]
+
+    monkeypatch.setattr("ui.schedule_view.ExportarSemanaDialog", DialogoFalso)
+    monkeypatch.setattr(
+        AgendaView, "_pedir_caminho", lambda self, nome: str(tmp_path / nome)
+    )
+    mensagens = []
+    vista.mensagem.connect(mensagens.append)
+    vista._exportar()
+    assert captura["semanas"][0] == date(2026, 12, 14)
+    assert captura["indice"] == 0
+    assert (tmp_path / "semana-20261214.xlsx").exists()
+    assert any("Planilha exportada" in texto for texto in mensagens)
+    vista._semana_proxima()
+    vista._exportar()
+    assert captura["indice"] == 1
+    assert (tmp_path / "semana-20261221.xlsx").exists()
+
+
+def test_exportar_cancela_semana(qapp, contexto, equipe, monkeypatch):
+    vista = criar_agenda(contexto, qapp)
+
+    class DialogoFalso:
+        def __init__(self, semanas, indice, parent=None):
+            pass
+
+        def exec(self):
+            return False
+
+    monkeypatch.setattr("ui.schedule_view.ExportarSemanaDialog", DialogoFalso)
+    chamados = []
+    monkeypatch.setattr(
+        AgendaView, "_pedir_caminho", lambda self, nome: chamados.append(nome)
+    )
+    vista._exportar()
+    assert not chamados
 
 
 def test_agenda_clique_altera_funcionario(qapp, contexto, equipe):

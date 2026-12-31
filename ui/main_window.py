@@ -24,7 +24,7 @@ from ui.notifications_view import NotificacoesView
 from ui.rules_view import RestricoesView
 from ui.schedule_view import AgendaView
 from ui.settings_view import ConfiguracoesView
-from ui.theme import aplicar_tema
+from ui.theme import PALETA, aplicar_tema
 
 ITENS_NAVEGACAO = (
     ("Escala", "escala", "escala"),
@@ -151,6 +151,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
         self.botoes_nav[0].setChecked(True)
+        self._atualizar_nav()
         self.agenda.ir_para_semana_atual()
         self.statusBar().showMessage("Pronto")
         self._github_thread = None
@@ -184,7 +185,17 @@ class MainWindow(QMainWindow):
             self.agenda.ir_para_semana_atual()
         self.paginas.setCurrentIndex(indice)
         self.botoes_nav[indice].setChecked(True)
+        self._atualizar_nav()
         self._atualizar_visao(indice)
+
+    def _atualizar_nav(self):
+        for indice, (_, _, svg) in enumerate(ITENS_NAVEGACAO):
+            ativo = self.botoes_nav[indice].isChecked()
+            aplicar_icone(
+                self.botoes_nav[indice],
+                svg,
+                cor=PALETA["NAV_TEXTO"] if ativo else None,
+            )
 
     def _atualizar_visao(self, indice):
         visao = self.paginas.widget(indice)
@@ -203,8 +214,7 @@ class MainWindow(QMainWindow):
 
     def _trocar_tema(self, nome):
         aplicar_tema(QApplication.instance(), nome)
-        for indice, (_, _, svg) in enumerate(ITENS_NAVEGACAO):
-            aplicar_icone(self.botoes_nav[indice], svg)
+        self._atualizar_nav()
         for visao in (
             self.agenda,
             self.modelos,

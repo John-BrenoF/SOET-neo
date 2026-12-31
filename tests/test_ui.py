@@ -1265,6 +1265,26 @@ def test_escala_ui_no_ambiente():
     assert "QT_SCALE_FACTOR" not in os.environ
 
 
+def test_nav_ativa_tem_texto_e_icone_verdes(qapp, contexto):
+    from ui.theme import aplicar_tema
+
+    janela = MainWindow(contexto)
+    janela.show()
+    qapp.processEvents()
+    aplicar_tema(qapp, "claro")
+    janela._trocar_tema("claro")
+    janela.trocar_pagina(0)
+    folha = qapp.styleSheet()
+    assert "#d6e4da" in folha
+    assert "#1a5c32" in folha
+    icone_ativo = janela.botoes_nav[0].icon().pixmap(18, 18).toImage()
+    janela.trocar_pagina(1)
+    icone_inativo = janela.botoes_nav[0].icon().pixmap(18, 18).toImage()
+    assert icone_ativo != icone_inativo
+    janela._trocar_tema("escuro")
+    janela.close()
+
+
 def test_icones_dos_botoes(qapp, contexto, equipe):
     janela = MainWindow(contexto)
     botoes = (

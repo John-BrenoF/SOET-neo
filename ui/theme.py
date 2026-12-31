@@ -26,33 +26,41 @@ PALETA_ESCURA = {
     "FORA_TEXTO": "#3f3f46",
     "ICONE": "#e4e4e7",
     "ERRO": "#f87171",
+    "BOTAO": "#232327",
+    "STATUS": "#1b1b1e",
+    "STATUS_TEXTO": "#a1a1aa",
+    "NAV_TEXTO": "#f4f4f5",
 }
 
 PALETA_CLARA = {
-    "FUNDO": "#c0c0c0",
+    "FUNDO": "#f3f4f6",
     "SUPERFICIE": "#ffffff",
     "CONTROLE": "#ffffff",
     "POPUP": "#ffffff",
-    "TEXTO": "#141417",
-    "SUAVE": "#55555f",
-    "BORDA": "#666a73",
-    "BORDA_SUTIL": "#93959a",
-    "SELECIONADO": "#dcece3",
-    "HOVER": "rgba(20, 20, 23, 0.06)",
-    "PRESSIONADO": "rgba(20, 20, 23, 0.12)",
-    "REALCE": "#00ff7f",
-    "REALCE_HOVER": "#00e673",
-    "REALCE_TEXTO": "#0b1426",
-    "TRABALHO": "#d8f6e3",
-    "TRABALHO_TEXTO": "#0d6633",
-    "FOLGA": "#fdeec8",
-    "FOLGA_TEXTO": "#8a4a04",
-    "SEM_FUNDO": "#eeeef2",
+    "TEXTO": "#1f2937",
+    "SUAVE": "#6b7280",
+    "BORDA": "#9ca3af",
+    "BORDA_SUTIL": "#cbd5e1",
+    "SELECIONADO": "#d6e4da",
+    "HOVER": "rgba(31, 41, 55, 0.06)",
+    "PRESSIONADO": "rgba(31, 41, 55, 0.12)",
+    "REALCE": "#22c55e",
+    "REALCE_HOVER": "#1ea84f",
+    "REALCE_TEXTO": "#1f2937",
+    "TRABALHO": "#d3ebd9",
+    "TRABALHO_TEXTO": "#156b38",
+    "FOLGA": "#f3dfb8",
+    "FOLGA_TEXTO": "#8a5a14",
+    "SEM_FUNDO": "#f5f5f5",
     "SEM_TEXTO": "#6b6b78",
-    "FORA_FUNDO": "#f0f0f4",
-    "FORA_TEXTO": "#63636e",
-    "ICONE": "#141417",
+    "FORA_FUNDO": "#d1d5db",
+    "FORA_TEXTO": "#4b5563",
+    "ICONE": "#1f2937",
     "ERRO": "#c62828",
+    "BOTAO": "#e5e7eb",
+    "STATUS": "#e5e7eb",
+    "STATUS_TEXTO": "#374151",
+    "NAV_TEXTO": "#1a5c32",
 }
 
 PALETA = dict(PALETA_ESCURA)
@@ -63,7 +71,7 @@ QMainWindow { background: @FUNDO@; color: @TEXTO@; }
 QWidget { background: @FUNDO@; color: @TEXTO@; font-family: "Segoe UI Variable", "Segoe UI", "Inter", "Noto Sans", "DejaVu Sans", sans-serif; font-size: 13px; }
 QScrollArea { background: transparent; border: none; }
 QScrollArea > QWidget > QWidget { background: transparent; }
-QFrame#sidebar { background: @SUPERFICIE@; border-right: 1px solid @BORDA@; }
+QFrame#sidebar { background: @SUPERFICIE@; border-right: 1px solid @BORDA_SUTIL@; }
 QFrame#card { background: @SUPERFICIE@; border: 1px solid @BORDA@; border-radius: 6px; }
 QFrame#sep { background: @BORDA_SUTIL@; max-height: 1px; border: none; }
 QLabel { background: transparent; color: @TEXTO@; }
@@ -76,7 +84,7 @@ QLabel#textoSobre a { color: @REALCE@; font-weight: 600; text-decoration: none; 
 QLabel#celulaData { font-size: 11px; font-weight: 600; color: @TEXTO@; }
 QLabel#celulaDia { font-size: 10px; color: @SUAVE@; }
 
-QPushButton { background: @CONTROLE@; color: @TEXTO@; border: 1px solid @BORDA@; border-radius: 4px; padding: 0px 12px; min-height: 30px; font-weight: 500; }
+QPushButton { background: @BOTAO@; color: @TEXTO@; border: 1px solid @BORDA@; border-radius: 4px; padding: 0px 12px; min-height: 30px; font-weight: 500; }
 QPushButton:hover { background: @HOVER@; border-color: @SUAVE@; }
 QPushButton:pressed { background: @PRESSIONADO@; }
 QPushButton:focus { border-color: @REALCE@; outline: none; }
@@ -84,9 +92,9 @@ QPushButton:disabled { color: @SUAVE@; border-color: @BORDA_SUTIL@; background: 
 
 QPushButton#primario { background: @REALCE@; color: @REALCE_TEXTO@; border: 1px solid @REALCE@; font-weight: 600; }
 QPushButton#primario:hover { background: @REALCE_HOVER@; border-color: @REALCE_HOVER@; }
-QPushButton#primario:disabled { background: @CONTROLE@; color: @SUAVE@; border-color: @BORDA_SUTIL@; }
+QPushButton#primario:disabled { background: @BOTAO@; color: @SUAVE@; border-color: @BORDA_SUTIL@; }
 
-QPushButton#ghost { background: transparent; border: 1px solid @BORDA@; }
+QPushButton#ghost { background: @BOTAO@; border: 1px solid @BORDA@; }
 QPushButton#ghost:hover { background: @HOVER@; border-color: @SUAVE@; }
 
 QPushButton#subtle { background: transparent; color: @SUAVE@; border: 1px solid transparent; min-height: 28px; padding: 0px 8px; }
@@ -97,7 +105,7 @@ QPushButton#perigo:hover { background: rgba(248, 113, 113, 0.12); border-color: 
 
 QPushButton#nav { background: transparent; border: none; border-radius: 4px; text-align: left; padding: 8px 14px; min-height: 34px; color: @SUAVE@; font-weight: 500; }
 QPushButton#nav:hover { background: @HOVER@; color: @TEXTO@; }
-QPushButton#nav:checked { background: @SELECIONADO@; color: @TEXTO@; font-weight: 600; }
+QPushButton#nav:checked { background: @SELECIONADO@; color: @NAV_TEXTO@; border-left: 3px solid @REALCE@; padding-left: 11px; font-weight: 600; }
 
 QPushButton#blocoModelo { background: @SUPERFICIE@; border: 1px solid @BORDA@; border-radius: 6px; padding: 12px 8px; min-height: 108px; font-weight: 500; }
 QPushButton#blocoModelo:hover { background: @HOVER@; border-color: @SUAVE@; }
@@ -141,13 +149,13 @@ QCheckBox::indicator:checked { background: @REALCE@; border-color: @REALCE@; ima
 QCheckBox:disabled { color: @SUAVE@; }
 
 QTableWidget {
-    background: @SUPERFICIE@; alternate-background-color: @SUPERFICIE@;
-    border: 1px solid @BORDA@; border-radius: 4px; gridline-color: @BORDA_SUTIL@;
+    background: @FUNDO@; alternate-background-color: @FUNDO@;
+    border: 1px solid @BORDA_SUTIL@; border-radius: 4px; gridline-color: @BORDA_SUTIL@;
     selection-background-color: @SELECIONADO@; selection-color: @TEXTO@;
 }
 QTableWidget::item { padding: 4px; }
 QHeaderView::section {
-    background: @CONTROLE@; color: @SUAVE@; border: none;
+    background: @BOTAO@; color: @SUAVE@; border: none;
     border-right: 1px solid @BORDA_SUTIL@; border-bottom: 1px solid @BORDA@;
     padding: 6px 6px; font-weight: 600; font-size: 12px;
 }
@@ -167,7 +175,7 @@ QScrollBar::add-line, QScrollBar::sub-line { height: 0px; width: 0px; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 
 QToolTip { background: @POPUP@; color: @TEXTO@; border: 1px solid @BORDA@; padding: 4px 6px; }
-QStatusBar { background: @SUPERFICIE@; color: @SUAVE@; border-top: 1px solid @BORDA_SUTIL@; }
+QStatusBar { background: @STATUS@; color: @STATUS_TEXTO@; border-top: 1px solid @BORDA_SUTIL@; }
 QMessageBox { background: @POPUP@; }
 QProgressBar { background: @CONTROLE@; border: 1px solid @BORDA@; border-radius: 4px; max-height: 6px; }
 QProgressBar::chunk { background: @REALCE@; border-radius: 4px; }

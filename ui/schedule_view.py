@@ -411,6 +411,13 @@ class AgendaView(QWidget):
             return
         self.aviso_periodo.hide()
         self.tabela.show()
+        self.tabela.verticalHeader().setStyleSheet(
+            f"QHeaderView {{ background: {PALETA['FORA_FUNDO']}; }}"
+            f"QHeaderView::section {{ background: {PALETA['SEM_FUNDO']}; "
+            f"color: {PALETA['TEXTO']}; "
+            f"border-right: 1px solid {PALETA['BORDA_SUTIL']}; "
+            f"border-bottom: 1px solid {PALETA['BORDA_SUTIL']}; }}"
+        )
         self.rotulo_modelo_semana.move(6, 6)
         self.rotulo_modelo_semana.raise_()
         tabela = self.tabela

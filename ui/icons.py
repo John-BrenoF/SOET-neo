@@ -10,11 +10,13 @@ def caminho_svg(nome):
     return diretorio_base() / "assets" / "icons_svg" / f"{nome}.svg"
 
 
-def icone(nome, tamanho=18):
+def icone(nome, tamanho=18, cor=None):
     origem = caminho_svg(nome)
     if not origem.exists():
         return QIcon()
-    texto = origem.read_text(encoding="utf-8").replace("currentColor", PALETA["ICONE"])
+    texto = origem.read_text(encoding="utf-8").replace(
+        "currentColor", cor or PALETA["ICONE"]
+    )
     renderizador = QSvgRenderer(QByteArray(texto.encode("utf-8")))
     imagem = QPixmap(tamanho, tamanho)
     imagem.fill(Qt.transparent)
@@ -24,7 +26,7 @@ def icone(nome, tamanho=18):
     return QIcon(imagem)
 
 
-def aplicar_icone(widget, nome, tamanho=18):
-    widget.setIcon(icone(nome, tamanho))
+def aplicar_icone(widget, nome, tamanho=18, cor=None):
+    widget.setIcon(icone(nome, tamanho, cor))
     widget.setIconSize(QSize(tamanho, tamanho))
     return widget

@@ -56,13 +56,13 @@ def test_icone_muda_com_tema(qapp):
 def test_tema_claro(qapp):
     aplicar_tema(qapp, "claro")
     try:
-        assert PALETA["FUNDO"] == "#c0c0c0"
+        assert PALETA["FUNDO"] == "#f3f4f6"
         assert PALETA["SUPERFICIE"] == "#ffffff"
-        assert PALETA["TEXTO"] == "#141417"
-        assert PALETA["REALCE"] == "#00ff7f"
-        assert PALETA["ICONE"] == "#141417"
+        assert PALETA["TEXTO"] == "#1f2937"
+        assert PALETA["REALCE"] == "#22c55e"
+        assert PALETA["ICONE"] == "#1f2937"
         assert qapp.styleSheet()
-        assert "background: #c0c0c0" in qapp.styleSheet()
+        assert "background: #f3f4f6" in qapp.styleSheet()
     finally:
         aplicar_tema(qapp, "escuro")
     assert PALETA["FUNDO"] == PALETA_ESCURA["FUNDO"]
@@ -74,10 +74,21 @@ def test_paletas_mesmas_chaves():
 
 
 def test_cores_pedidas_dos_temas():
-    assert PALETA_CLARA["FUNDO"] == "#c0c0c0"
-    assert PALETA_CLARA["BORDA"] == "#666a73"
-    assert PALETA_CLARA["BORDA_SUTIL"] == "#93959a"
-    assert PALETA_CLARA["REALCE"] == "#00ff7f"
+    assert PALETA_CLARA["FUNDO"] == "#f3f4f6"
+    assert PALETA_CLARA["SUPERFICIE"] == "#ffffff"
+    assert PALETA_CLARA["BORDA"] == "#9ca3af"
+    assert PALETA_CLARA["BORDA_SUTIL"] == "#cbd5e1"
+    assert PALETA_CLARA["BOTAO"] == "#e5e7eb"
+    assert PALETA_CLARA["REALCE"] == "#22c55e"
+    assert PALETA_CLARA["SELECIONADO"] == "#d6e4da"
+    assert PALETA_CLARA["NAV_TEXTO"] == "#1a5c32"
+    assert PALETA_CLARA["TRABALHO"] == "#d3ebd9"
+    assert PALETA_CLARA["TRABALHO_TEXTO"] == "#156b38"
+    assert PALETA_CLARA["FOLGA"] == "#f3dfb8"
+    assert PALETA_CLARA["FOLGA_TEXTO"] == "#8a5a14"
+    assert PALETA_CLARA["SEM_FUNDO"] == "#f5f5f5"
+    assert PALETA_CLARA["STATUS"] == "#e5e7eb"
+    assert PALETA_CLARA["STATUS_TEXTO"] == "#374151"
     assert PALETA_ESCURA["FUNDO"] == "#1c1c1c"
     assert PALETA_ESCURA["BORDA"] == "#8a888e"
     assert PALETA_ESCURA["BORDA_SUTIL"] == "#535255"

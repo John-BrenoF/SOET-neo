@@ -1421,6 +1421,12 @@ def test_nav_ativa_tem_texto_e_icone_verdes(qapp, contexto):
     janela.close()
 
 
+def test_intervalo_github_um_minuto():
+    from ui.main_window import INTERVALO_GITHUB_MS
+
+    assert INTERVALO_GITHUB_MS == 60_000
+
+
 def test_icone_notificacoes_vermelho_e_verde(qapp, contexto, monkeypatch):
     from ui.main_window import ITENS_NAVEGACAO
 

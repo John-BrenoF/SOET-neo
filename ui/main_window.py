@@ -40,7 +40,6 @@ ITENS_NAVEGACAO = (
 
 
 INTERVALO_GITHUB_MS = 60 * 1000
-COR_NOVIDADE = "#22c55e"
 
 
 class VerificacaoGitHub(QThread):
@@ -207,8 +206,6 @@ class MainWindow(QMainWindow):
     def _cor_notificacao(self):
         if NotificacoesEngine(self.contexto).verificar():
             return PALETA["ERRO"]
-        if self.contexto.github.listar():
-            return COR_NOVIDADE
         return None
 
     def _atualizar_visao(self, indice):

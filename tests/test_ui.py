@@ -1427,7 +1427,7 @@ def test_intervalo_github_um_minuto():
     assert INTERVALO_GITHUB_MS == 60_000
 
 
-def test_icone_notificacoes_vermelho_e_verde(qapp, contexto, monkeypatch):
+def test_icone_notificacoes_vermelho_sem_sinal_verde(qapp, contexto, monkeypatch):
     from ui.main_window import ITENS_NAVEGACAO
 
     indice = next(
@@ -1449,20 +1449,17 @@ def test_icone_notificacoes_vermelho_e_verde(qapp, contexto, monkeypatch):
             }
         ]
     )
-    verde = botao.icon().pixmap(18, 18).toImage()
-    assert verde != padrao
+    assert botao.icon().pixmap(18, 18).toImage() == padrao
     monkeypatch.setattr(
         "ui.main_window.NotificacoesEngine.verificar",
         lambda self: [{"tipo": "folga_semanal", "mensagem": "aviso"}],
     )
     janela._atualizar_nav()
     vermelho = botao.icon().pixmap(18, 18).toImage()
-    assert vermelho != verde
     assert vermelho != padrao
     monkeypatch.setattr(
         "ui.main_window.NotificacoesEngine.verificar", lambda self: []
     )
-    contexto.github.limpar()
     janela._atualizar_nav()
     assert botao.icon().pixmap(18, 18).toImage() == padrao
     janela.close()

@@ -21,8 +21,32 @@ def aplicar_escala_ui(dados):
         os.environ["QT_SCALE_FACTOR"] = f"{escala:g}"
 
 
+def _regras_fixas(contexto):
+    padroes = [
+        ("folga_semanal", "2 dias de folga por semana", {"dias": 2}, {}),
+        ("folga_domingo_mensal", "1 domingo de folga por mês", {"minimo": 1}, {}),
+        (
+            "domingo_alternado",
+            "Domingos alternados (mulheres)",
+            {},
+            {"sexo": "F"},
+        ),
+    ]
+    existentes = contexto.regras.listar()
+    for tipo, nome, parametros, filtros in padroes:
+        presente = any(
+            item.tipo == tipo
+            and item.parametros == parametros
+            and item.filtros == filtros
+            for item in existentes
+        )
+        if not presente:
+            contexto.regras.adicionar(tipo, nome, parametros, filtros)
+
+
 def main():
     contexto = AppContext()
+    _regras_fixas(contexto)
     aplicar_escala_ui(contexto.config.ler())
     app = QApplication(sys.argv)
     app.setApplicationName(NOME_APP)

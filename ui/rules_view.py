@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
+    QCompleter,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -15,14 +16,13 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QSpinBox,
-    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from core.models import MESES_NOMES, TIPOS_REGRA
+from core.models import MESES_NOMES
 from ui import auth
 from ui.icons import aplicar_icone
 from core.rules_engine import RegrasEngine
@@ -40,47 +40,40 @@ ROTULOS_TIPOS = {
 
 
 class RegraDialog(QDialog):
-    def __init__(self, regra=None, parent=None):
+    def __init__(self, regra=None, parent=None, grupos_sugeridos=None):
         super().__init__(parent)
-        self._parametros_originais = dict(regra.parametros) if regra else {}
         self._filtros_originais = dict(regra.filtros) if regra else {}
-        self.setWindowTitle("Regra")
+        self.setWindowTitle("Mínimo por grupo")
         self.setMinimumWidth(480)
         layout = QVBoxLayout(self)
         layout.setSpacing(10)
         form = QFormLayout()
         form.setSpacing(10)
         self.campo_nome = QLineEdit()
-        self.campo_nome.setPlaceholderText("ex.: mínimo na balança")
-        self.campo_tipo = QComboBox()
-        for tipo in TIPOS_REGRA:
-            self.campo_tipo.addItem(ROTULOS_TIPOS.get(tipo, tipo), tipo)
+        self.campo_nome.setPlaceholderText("ex.: mínimo na balança (opcional)")
+        self.campo_grupos = QLineEdit()
+        self.campo_grupos.setPlaceholderText("ex.: balanca, caixa")
+        if grupos_sugeridos:
+            completer = QCompleter(list(grupos_sugeridos), self)
+            completer.setCaseSensitivity(Qt.CaseInsensitive)
+            self.campo_grupos.setCompleter(completer)
+        self.spin_minimo = QSpinBox()
+        self.spin_minimo.setRange(0, 99)
+        self.spin_minimo.setValue(1)
         self.campo_ativo = QCheckBox("Ativa")
         self.campo_ativo.setChecked(True)
-        form.addRow("Nome", self.campo_nome)
-        form.addRow("Tipo", self.campo_tipo)
+        form.addRow("Nome (opcional)", self.campo_nome)
+        form.addRow("Grupos (separados por vírgulas)", self.campo_grupos)
+        form.addRow("Mínimo trabalhando por dia", self.spin_minimo)
         form.addRow("", self.campo_ativo)
         layout.addLayout(form)
-        self.pilha = QStackedWidget()
-        self.pilha.addWidget(self._pagina_folga_semanal())
-        self.pilha.addWidget(self._pagina_domingo_mensal())
-        self.pilha.addWidget(self._pagina_domingo_alternado())
-        self.pilha.addWidget(self._pagina_cobertura())
-        self.pilha.addWidget(self._pagina_folga_simultanea())
-        self.campo_tipo.currentIndexChanged.connect(self.pilha.setCurrentIndex)
-        layout.addWidget(self.pilha)
-        layout.addWidget(rotulo("Para quais funcionários (opcional)", "secao"))
-        form_filtros = QFormLayout()
-        form_filtros.setSpacing(10)
-        self.campo_sexo_filtro = QComboBox()
-        self.campo_sexo_filtro.addItem("Todos", "")
-        self.campo_sexo_filtro.addItem("Feminino", "F")
-        self.campo_sexo_filtro.addItem("Masculino", "M")
-        self.campo_grupos_filtro = QLineEdit()
-        self.campo_grupos_filtro.setPlaceholderText("ex.: balanca, caixa (opcional)")
-        form_filtros.addRow("Sexo", self.campo_sexo_filtro)
-        form_filtros.addRow("Grupos", self.campo_grupos_filtro)
-        layout.addLayout(form_filtros)
+        dica = rotulo(
+            "Digite ou escolha o grupo; separando por vírgulas, "
+            "uma regra é criada para cada grupo.",
+            "muted",
+        )
+        dica.setWordWrap(True)
+        layout.addWidget(dica)
         self.rotulo_erro = rotulo("", "muted")
         self.rotulo_erro.setStyleSheet(f"color: {PALETA['ERRO']};")
         layout.addWidget(self.rotulo_erro)
@@ -93,166 +86,36 @@ class RegraDialog(QDialog):
         if regra is not None:
             self._carregar(regra)
 
-    def _pagina(self):
-        pagina = QWidget()
-        layout = QVBoxLayout(pagina)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(8)
-        formulario = QFormLayout()
-        formulario.setSpacing(10)
-        layout.addLayout(formulario)
-        return pagina, layout, formulario
-
-    def _dica(self, texto):
-        dica = rotulo(texto, "muted")
-        dica.setWordWrap(True)
-        return dica
-
-    def _pagina_folga_semanal(self):
-        pagina, layout, formulario = self._pagina()
-        self.spin_dias = QSpinBox()
-        self.spin_dias.setRange(0, 7)
-        self.spin_dias.setValue(2)
-        formulario.addRow("Folgas por semana", self.spin_dias)
-        layout.addWidget(
-            self._dica("Vale para cada funcionário selecionado nos filtros abaixo.")
-        )
-        return pagina
-
-    def _pagina_domingo_mensal(self):
-        pagina, layout, formulario = self._pagina()
-        self.spin_minimo_domingo = QSpinBox()
-        self.spin_minimo_domingo.setRange(0, 31)
-        self.spin_minimo_domingo.setValue(1)
-        formulario.addRow("Domingos de folga por mês", self.spin_minimo_domingo)
-        layout.addWidget(
-            self._dica("Vale para cada funcionário selecionado nos filtros abaixo.")
-        )
-        return pagina
-
-    def _pagina_domingo_alternado(self):
-        pagina, layout, formulario = self._pagina()
-        layout.addWidget(
-            self._dica(
-                "Alterna o domingo de folga entre os funcionários "
-                "selecionados nos filtros abaixo."
-            )
-        )
-        return pagina
-
-    def _pagina_cobertura(self):
-        pagina, layout, formulario = self._pagina()
-        self.campo_grupos_cobertura = QLineEdit()
-        self.campo_grupos_cobertura.setPlaceholderText("ex.: balanca, caixa")
-        self.spin_minimo_grupo = QSpinBox()
-        self.spin_minimo_grupo.setRange(0, 99)
-        self.spin_minimo_grupo.setValue(1)
-        formulario.addRow("Grupos (separados por vírgulas)", self.campo_grupos_cobertura)
-        formulario.addRow("Mínimo trabalhando por dia", self.spin_minimo_grupo)
-        layout.addWidget(self._dica("Uma regra é criada para cada grupo informado."))
-        return pagina
-
-    def _pagina_folga_simultanea(self):
-        pagina, layout, formulario = self._pagina()
-        self.campo_grupos_folga = QLineEdit()
-        self.campo_grupos_folga.setPlaceholderText("ex.: entregadores, caixa")
-        self.spin_maximo_folgas = QSpinBox()
-        self.spin_maximo_folgas.setRange(0, 99)
-        self.spin_maximo_folgas.setValue(1)
-        formulario.addRow("Grupos (separados por vírgulas)", self.campo_grupos_folga)
-        formulario.addRow("Máximo folgando ao mesmo tempo", self.spin_maximo_folgas)
-        layout.addWidget(self._dica("Uma regra é criada para cada grupo informado."))
-        return pagina
-
     def _carregar(self, regra):
         self.setWindowTitle("Editar regra")
         self.campo_nome.setText(regra.nome)
-        indice = TIPOS_REGRA.index(regra.tipo) if regra.tipo in TIPOS_REGRA else 0
-        self.campo_tipo.setCurrentIndex(indice)
-        self.pilha.setCurrentIndex(indice)
-        self.campo_ativo.setChecked(regra.ativo)
         parametros = regra.parametros or {}
-        self.spin_dias.setValue(self._inteiro(parametros.get("dias"), 2))
-        self.spin_minimo_domingo.setValue(
-            self._inteiro(parametros.get("minimo"), 1)
-        )
-        self.spin_minimo_grupo.setValue(self._inteiro(parametros.get("minimo"), 1))
-        self.spin_maximo_folgas.setValue(
-            self._inteiro(parametros.get("maximo_folgas"), 1)
-        )
-        grupo = str(parametros.get("grupo") or "")
-        self.campo_grupos_cobertura.setText(grupo)
-        self.campo_grupos_folga.setText(grupo)
-        filtros = regra.filtros or {}
-        sexo = str(filtros.get("sexo") or "")
-        indice_sexo = next(
-            (
-                i
-                for i in range(self.campo_sexo_filtro.count())
-                if self.campo_sexo_filtro.itemData(i) == sexo
-            ),
-            0,
-        )
-        self.campo_sexo_filtro.setCurrentIndex(indice_sexo)
-        self.campo_grupos_filtro.setText(
-            ", ".join(str(item) for item in (filtros.get("grupos") or []))
-        )
+        self.campo_grupos.setText(str(parametros.get("grupo") or ""))
+        self.spin_minimo.setValue(self._inteiro(parametros.get("minimo"), 1))
+        self.campo_ativo.setChecked(regra.ativo)
 
     def _aceitar(self):
-        tipo = self.campo_tipo.currentData()
-        parametros = {}
-        if tipo == "folga_semanal":
-            parametros["dias"] = self.spin_dias.value()
-        elif tipo == "folga_domingo_mensal":
-            parametros["minimo"] = self.spin_minimo_domingo.value()
-        elif tipo == "cobertura_minima":
-            grupos = self._separar(self.campo_grupos_cobertura.text())
-            if not grupos:
-                self.rotulo_erro.setText("Informe pelo menos um grupo.")
-                return
-            parametros["grupos"] = grupos
-            parametros["minimo"] = self.spin_minimo_grupo.value()
-        elif tipo == "folga_simultanea_maxima":
-            grupos = self._separar(self.campo_grupos_folga.text())
-            if not grupos:
-                self.rotulo_erro.setText("Informe pelo menos um grupo.")
-                return
-            parametros["grupos"] = grupos
-            parametros["maximo_folgas"] = self.spin_maximo_folgas.value()
-        geridos = {"dias", "minimo", "maximo_folgas", "grupo", "grupos"}
-        parametros = {
-            **{
-                chave: valor
-                for chave, valor in self._parametros_originais.items()
-                if chave not in geridos
-            },
-            **parametros,
-        }
-        validacao = dict(parametros)
-        if "grupos" in validacao:
-            validacao["grupo"] = validacao["grupos"][0]
+        grupos = self._separar(self.campo_grupos.text())
+        if not grupos:
+            self.rotulo_erro.setText("Informe pelo menos um grupo.")
+            return
+        minimo = self.spin_minimo.value()
         try:
-            validar_regra(tipo, validacao)
+            validar_regra("cobertura_minima", {"grupo": grupos[0], "minimo": minimo})
         except (ValueError, TypeError) as erro:
             self.rotulo_erro.setText(str(erro))
             return
-        filtros = {
-            chave: valor
-            for chave, valor in self._filtros_originais.items()
-            if chave not in {"sexo", "grupos"}
-        }
-        sexo = self.campo_sexo_filtro.currentData()
-        if sexo:
-            filtros["sexo"] = sexo
-        grupos_filtro = self._separar(self.campo_grupos_filtro.text())
-        if grupos_filtro:
-            filtros["grupos"] = grupos_filtro
+        nome = self.campo_nome.text().strip()
+        if not nome:
+            nome = f"Mínimo {minimo} trabalhando"
+            if len(grupos) == 1:
+                nome += f" ({grupos[0]})"
         self._dados = {
-            "nome": self.campo_nome.text().strip() or tipo,
-            "tipo": tipo,
+            "nome": nome,
+            "tipo": "cobertura_minima",
             "ativo": self.campo_ativo.isChecked(),
-            "parametros": parametros,
-            "filtros": filtros,
+            "parametros": {"grupos": grupos, "minimo": minimo},
+            "filtros": dict(self._filtros_originais),
         }
         self.accept()
 
@@ -274,6 +137,16 @@ class RegraDialog(QDialog):
             return int(valor)
         except (TypeError, ValueError):
             return padrao
+
+
+def _eh_regra_fixa(regra):
+    if regra.tipo == "folga_semanal":
+        return regra.parametros.get("dias") == 2
+    if regra.tipo == "folga_domingo_mensal":
+        return regra.parametros.get("minimo") == 1
+    if regra.tipo == "domingo_alternado":
+        return (regra.filtros or {}).get("sexo") == "F"
+    return False
 
 
 class RestricoesView(QWidget):
@@ -386,6 +259,12 @@ class RestricoesView(QWidget):
         item = self.tabela.item(linha, 0)
         return item.data(Qt.UserRole) if item is not None else None
 
+    def _grupos_sugeridos(self):
+        grupos = set()
+        for funcionario in self.contexto.funcionarios.listar():
+            grupos.update(funcionario.grupos)
+        return sorted(grupos)
+
     @staticmethod
     def _expandir(dados):
         parametros = dict(dados.get("parametros") or {})
@@ -404,7 +283,7 @@ class RestricoesView(QWidget):
     def _adicionar(self):
         if not auth.pedir_autenticacao(self.contexto, self):
             return
-        dialogo = RegraDialog(parent=self)
+        dialogo = RegraDialog(parent=self, grupos_sugeridos=self._grupos_sugeridos())
         if not dialogo.exec():
             return
         dados = dialogo.dados()
@@ -425,9 +304,17 @@ class RestricoesView(QWidget):
         regra = self.contexto.regras.obter(regra_id)
         if regra is None:
             return
+        if _eh_regra_fixa(regra):
+            self.ao_notificar("Essa regra é fixa e não pode ser editada")
+            return
+        if regra.tipo != "cobertura_minima":
+            self.ao_notificar("Somente o mínimo por grupo pode ser editado aqui")
+            return
         if not auth.pedir_autenticacao(self.contexto, self):
             return
-        dialogo = RegraDialog(regra, parent=self)
+        dialogo = RegraDialog(
+            regra, parent=self, grupos_sugeridos=self._grupos_sugeridos()
+        )
         if not dialogo.exec():
             return
         itens = self._expandir(dialogo.dados())
@@ -449,6 +336,9 @@ class RestricoesView(QWidget):
             return
         regra = self.contexto.regras.obter(regra_id)
         if regra is None:
+            return
+        if _eh_regra_fixa(regra):
+            self.ao_notificar("Essa regra é fixa e não pode ser removida")
             return
         resposta = QMessageBox.question(
             self,

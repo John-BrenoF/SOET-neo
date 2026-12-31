@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from main import aplicar_escala_ui
+from main import _regras_fixas, aplicar_escala_ui
 from ui.about_view import SobreView
 from ui.auth import EntrarDialog, pedir_autenticacao
 from ui.avatar import gerar_avatar
@@ -735,47 +735,80 @@ def test_dialogo_regra(qapp, contexto, regras_exemplo):
     )
     dialogo = RegraDialog(regra)
     assert dialogo.campo_nome.text() == regra.nome
-    assert dialogo.campo_grupos_cobertura.text() == "balanca"
-    assert dialogo.spin_minimo_grupo.value() == 2
-    assert dialogo.pilha.currentIndex() == 3
-    dialogo.campo_grupos_cobertura.setText("   ")
+    assert dialogo.campo_grupos.text() == "balanca"
+    assert dialogo.spin_minimo.value() == 2
+    dialogo.campo_grupos.setText("   ")
     dialogo._aceitar()
     assert dialogo.result() != QDialog.Accepted
     assert "grupo" in dialogo.rotulo_erro.text()
-    dialogo.campo_grupos_cobertura.setText("balanca, caixa, balanca")
-    dialogo.spin_minimo_grupo.setValue(3)
+    dialogo.campo_grupos.setText("balanca, caixa, balanca")
+    dialogo.spin_minimo.setValue(3)
     dialogo._aceitar()
     assert dialogo.result() == QDialog.Accepted
     assert dialogo.dados()["parametros"] == {
         "grupos": ["balanca", "caixa"],
         "minimo": 3,
     }
+    assert dialogo.dados()["tipo"] == "cobertura_minima"
 
 
-def test_dialogo_regra_folga_semanal_simples(qapp, contexto):
-    dialogo = RegraDialog()
-    assert dialogo.campo_tipo.currentData() == "folga_semanal"
-    assert dialogo.pilha.currentIndex() == 0
-    dialogo.spin_dias.setValue(3)
-    dialogo.campo_sexo_filtro.setCurrentIndex(1)
-    dialogo.campo_grupos_filtro.setText("balanca, caixa")
+def test_dialogo_minimo_por_grupo_simples(qapp, contexto):
+    dialogo = RegraDialog(grupos_sugeridos=["balanca", "caixa"])
+    assert dialogo.campo_grupos.completer() is not None
+    dialogo.campo_grupos.setText("balanca, caixa")
+    dialogo.spin_minimo.setValue(2)
     dialogo._aceitar()
     assert dialogo.result() == QDialog.Accepted
     dados = dialogo.dados()
-    assert dados["parametros"] == {"dias": 3}
-    assert dados["filtros"] == {"sexo": "F", "grupos": ["balanca", "caixa"]}
+    assert dados["tipo"] == "cobertura_minima"
+    assert dados["parametros"] == {"grupos": ["balanca", "caixa"], "minimo": 2}
+    assert dados["nome"] == "Mínimo 2 trabalhando"
     assert dados["ativo"] is True
-    dialogo.campo_tipo.setCurrentIndex(2)
-    assert dialogo.pilha.currentIndex() == 2
-    dialogo.campo_tipo.setCurrentIndex(4)
-    assert dialogo.pilha.currentIndex() == 4
-    dialogo.campo_grupos_folga.setText("entregadores")
-    dialogo.spin_maximo_folgas.setValue(2)
-    dialogo._aceitar()
-    assert dialogo.dados()["parametros"] == {
-        "grupos": ["entregadores"],
-        "maximo_folgas": 2,
-    }
+    assert dados["filtros"] == {}
+
+
+def test_regras_fixas_semeadas_na_abertura(qapp, contexto):
+    _regras_fixas(contexto)
+    _regras_fixas(contexto)
+    regras = contexto.regras.listar()
+    assert len(regras) == 3
+    por_tipo = {item.tipo: item for item in regras}
+    assert por_tipo["folga_semanal"].parametros == {"dias": 2}
+    assert por_tipo["folga_domingo_mensal"].parametros == {"minimo": 1}
+    assert por_tipo["domingo_alternado"].filtros == {"sexo": "F"}
+
+
+def test_regras_fixas_nao_editaveis_nem_removiveis(
+    qapp, contexto, regras_exemplo, monkeypatch
+):
+    chamadas = []
+    monkeypatch.setattr(
+        "ui.auth.pedir_autenticacao",
+        lambda *args, **kwargs: chamadas.append(1) or True,
+    )
+    mensagens = []
+    vista = RestricoesView(contexto, ao_notificar=mensagens.append)
+    linha_fixa = next(
+        linha
+        for linha in range(vista.tabela.rowCount())
+        if "Folgas por semana" in vista.tabela.item(linha, 1).text()
+    )
+    vista.tabela.selectRow(linha_fixa)
+    vista._editar()
+    vista._remover()
+    assert chamadas == []
+    assert any("fixa" in texto and "editada" in texto for texto in mensagens)
+    assert any("fixa" in texto and "removida" in texto for texto in mensagens)
+    assert len(contexto.regras.listar()) == 5
+    linha_maxima = next(
+        linha
+        for linha in range(vista.tabela.rowCount())
+        if "Máximo folgando" in vista.tabela.item(linha, 1).text()
+    )
+    vista.tabela.selectRow(linha_maxima)
+    vista._editar()
+    assert any("Somente o mínimo" in texto for texto in mensagens)
+    assert chamadas == []
 
 
 def test_adicionar_regra_varios_grupos(qapp, contexto, monkeypatch):
@@ -784,7 +817,7 @@ def test_adicionar_regra_varios_grupos(qapp, contexto, monkeypatch):
     )
 
     class DialogoFalso:
-        def __init__(self, regra=None, parent=None):
+        def __init__(self, regra=None, parent=None, grupos_sugeridos=None):
             pass
 
         def exec(self):
@@ -1013,7 +1046,7 @@ def test_acoes_sensiveis_com_login_executam(qapp, contexto, equipe, monkeypatch)
     )
 
     class RegraFalsa:
-        def __init__(self, regra=None, parent=None):
+        def __init__(self, regra=None, parent=None, grupos_sugeridos=None):
             pass
 
         def exec(self):

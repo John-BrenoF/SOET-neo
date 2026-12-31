@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.github_updates import buscar_atualizacoes
+from core.notifications import NotificacoesEngine
 from core.paths import VERSAO_APP, caminho_icone
 from ui.about_view import SobreView
 from ui.data_view import DadosView
@@ -39,6 +40,7 @@ ITENS_NAVEGACAO = (
 
 
 INTERVALO_GITHUB_MS = 30 * 60 * 1000
+COR_NOVIDADE = "#22c55e"
 
 
 class VerificacaoGitHub(QThread):
@@ -175,6 +177,7 @@ class MainWindow(QMainWindow):
     def _receber_github(self, itens):
         novos = self.contexto.github.adicionar_novos(itens)
         self.notificacoes.refresh_github()
+        self._atualizar_nav()
         if novos:
             self._notificar(
                 f"{len(novos)} novidade(s) do GitHub; veja em Notificações"
@@ -189,13 +192,24 @@ class MainWindow(QMainWindow):
         self._atualizar_visao(indice)
 
     def _atualizar_nav(self):
-        for indice, (_, _, svg) in enumerate(ITENS_NAVEGACAO):
+        cor_alerta = self._cor_notificacao()
+        for indice, (_, chave, svg) in enumerate(ITENS_NAVEGACAO):
+            if chave == "notificacoes" and cor_alerta:
+                aplicar_icone(self.botoes_nav[indice], svg, cor=cor_alerta)
+                continue
             ativo = self.botoes_nav[indice].isChecked()
             aplicar_icone(
                 self.botoes_nav[indice],
                 svg,
                 cor=PALETA["NAV_TEXTO"] if ativo else None,
             )
+
+    def _cor_notificacao(self):
+        if NotificacoesEngine(self.contexto).verificar():
+            return PALETA["ERRO"]
+        if self.contexto.github.listar():
+            return COR_NOVIDADE
+        return None
 
     def _atualizar_visao(self, indice):
         visao = self.paginas.widget(indice)
@@ -208,9 +222,11 @@ class MainWindow(QMainWindow):
     def _atualizar_tudo(self):
         for indice in range(self.paginas.count()):
             self._atualizar_visao(indice)
+        self._atualizar_nav()
 
     def _notificar(self, texto):
         self.statusBar().showMessage(texto, 8000)
+        self._atualizar_nav()
 
     def _trocar_tema(self, nome):
         aplicar_tema(QApplication.instance(), nome)

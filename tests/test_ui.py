@@ -1421,6 +1421,47 @@ def test_nav_ativa_tem_texto_e_icone_verdes(qapp, contexto):
     janela.close()
 
 
+def test_icone_notificacoes_vermelho_e_verde(qapp, contexto, monkeypatch):
+    from ui.main_window import ITENS_NAVEGACAO
+
+    indice = next(
+        i for i, item in enumerate(ITENS_NAVEGACAO) if item[1] == "notificacoes"
+    )
+    janela = MainWindow(contexto)
+    janela.show()
+    qapp.processEvents()
+    botao = janela.botoes_nav[indice]
+    padrao = botao.icon().pixmap(18, 18).toImage()
+    janela._receber_github(
+        [
+            {
+                "id": "release-9",
+                "tipo": "Lançamento",
+                "titulo": "Nova versão v9.0.0",
+                "url": "https://github.com/a/b/releases/tag/v9.0.0",
+                "data": "2026-12-29T18:00:51Z",
+            }
+        ]
+    )
+    verde = botao.icon().pixmap(18, 18).toImage()
+    assert verde != padrao
+    monkeypatch.setattr(
+        "ui.main_window.NotificacoesEngine.verificar",
+        lambda self: [{"tipo": "folga_semanal", "mensagem": "aviso"}],
+    )
+    janela._atualizar_nav()
+    vermelho = botao.icon().pixmap(18, 18).toImage()
+    assert vermelho != verde
+    assert vermelho != padrao
+    monkeypatch.setattr(
+        "ui.main_window.NotificacoesEngine.verificar", lambda self: []
+    )
+    contexto.github.limpar()
+    janela._atualizar_nav()
+    assert botao.icon().pixmap(18, 18).toImage() == padrao
+    janela.close()
+
+
 def test_icones_dos_botoes(qapp, contexto, equipe):
     janela = MainWindow(contexto)
     botoes = (

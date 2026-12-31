@@ -8,8 +8,8 @@ PALETA_ESCURA = {
     "POPUP": "#202024",
     "TEXTO": "#f4f4f5",
     "SUAVE": "#a1a1aa",
-    "BORDA": "#f8f4ff",
-    "BORDA_SUTIL": "#f8f4ff",
+    "BORDA": "#8a888e",
+    "BORDA_SUTIL": "#535255",
     "SELECIONADO": "#2b2b31",
     "HOVER": "rgba(255, 255, 255, 0.05)",
     "PRESSIONADO": "rgba(255, 255, 255, 0.11)",
@@ -29,14 +29,14 @@ PALETA_ESCURA = {
 }
 
 PALETA_CLARA = {
-    "FUNDO": "#f5f5f5",
+    "FUNDO": "#c0c0c0",
     "SUPERFICIE": "#ffffff",
     "CONTROLE": "#ffffff",
     "POPUP": "#ffffff",
     "TEXTO": "#141417",
     "SUAVE": "#55555f",
-    "BORDA": "#0b1426",
-    "BORDA_SUTIL": "#0b1426",
+    "BORDA": "#666a73",
+    "BORDA_SUTIL": "#93959a",
     "SELECIONADO": "#dcece3",
     "HOVER": "rgba(20, 20, 23, 0.06)",
     "PRESSIONADO": "rgba(20, 20, 23, 0.12)",

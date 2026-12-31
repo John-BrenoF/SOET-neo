@@ -56,13 +56,13 @@ def test_icone_muda_com_tema(qapp):
 def test_tema_claro(qapp):
     aplicar_tema(qapp, "claro")
     try:
-        assert PALETA["FUNDO"] == "#f5f5f5"
+        assert PALETA["FUNDO"] == "#c0c0c0"
         assert PALETA["SUPERFICIE"] == "#ffffff"
         assert PALETA["TEXTO"] == "#141417"
         assert PALETA["REALCE"] == "#00ff7f"
         assert PALETA["ICONE"] == "#141417"
         assert qapp.styleSheet()
-        assert "background: #f5f5f5" in qapp.styleSheet()
+        assert "background: #c0c0c0" in qapp.styleSheet()
     finally:
         aplicar_tema(qapp, "escuro")
     assert PALETA["FUNDO"] == PALETA_ESCURA["FUNDO"]
@@ -74,13 +74,13 @@ def test_paletas_mesmas_chaves():
 
 
 def test_cores_pedidas_dos_temas():
-    assert PALETA_CLARA["FUNDO"] == "#f5f5f5"
-    assert PALETA_CLARA["BORDA"] == "#0b1426"
-    assert PALETA_CLARA["BORDA_SUTIL"] == "#0b1426"
+    assert PALETA_CLARA["FUNDO"] == "#c0c0c0"
+    assert PALETA_CLARA["BORDA"] == "#666a73"
+    assert PALETA_CLARA["BORDA_SUTIL"] == "#93959a"
     assert PALETA_CLARA["REALCE"] == "#00ff7f"
     assert PALETA_ESCURA["FUNDO"] == "#1c1c1c"
-    assert PALETA_ESCURA["BORDA"] == "#f8f4ff"
-    assert PALETA_ESCURA["BORDA_SUTIL"] == "#f8f4ff"
+    assert PALETA_ESCURA["BORDA"] == "#8a888e"
+    assert PALETA_ESCURA["BORDA_SUTIL"] == "#535255"
     assert PALETA_ESCURA["REALCE"] == "#00534e"
 
 

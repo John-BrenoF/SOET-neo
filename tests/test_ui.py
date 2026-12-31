@@ -722,7 +722,7 @@ def test_dialogo_funcionario(qapp):
 def test_restricoes_view(qapp, contexto, regras_exemplo):
     vista = RestricoesView(contexto)
     assert vista.tabela.rowCount() == 5
-    assert "Folgas semanais" in vista.tabela.item(1, 1).text()
+    assert "Folgas por semana" in vista.tabela.item(1, 1).text()
     vista.campo_ano.setValue(2027)
     vista.campo_mes.setCurrentIndex(0)
     vista._validar()
@@ -730,16 +730,90 @@ def test_restricoes_view(qapp, contexto, regras_exemplo):
 
 
 def test_dialogo_regra(qapp, contexto, regras_exemplo):
-    regra = contexto.regras.listar()[0]
+    regra = next(
+        item for item in contexto.regras.listar() if item.tipo == "cobertura_minima"
+    )
     dialogo = RegraDialog(regra)
     assert dialogo.campo_nome.text() == regra.nome
-    dialogo.campo_parametros.setPlainText("{ invalido")
+    assert dialogo.campo_grupos_cobertura.text() == "balanca"
+    assert dialogo.spin_minimo_grupo.value() == 2
+    assert dialogo.pilha.currentIndex() == 3
+    dialogo.campo_grupos_cobertura.setText("   ")
     dialogo._aceitar()
     assert dialogo.result() != QDialog.Accepted
-    dialogo.campo_parametros.setPlainText('{"grupo": "balanca", "minimo": 3}')
+    assert "grupo" in dialogo.rotulo_erro.text()
+    dialogo.campo_grupos_cobertura.setText("balanca, caixa, balanca")
+    dialogo.spin_minimo_grupo.setValue(3)
     dialogo._aceitar()
     assert dialogo.result() == QDialog.Accepted
-    assert dialogo.dados()["parametros"]["minimo"] == 3
+    assert dialogo.dados()["parametros"] == {
+        "grupos": ["balanca", "caixa"],
+        "minimo": 3,
+    }
+
+
+def test_dialogo_regra_folga_semanal_simples(qapp, contexto):
+    dialogo = RegraDialog()
+    assert dialogo.campo_tipo.currentData() == "folga_semanal"
+    assert dialogo.pilha.currentIndex() == 0
+    dialogo.spin_dias.setValue(3)
+    dialogo.campo_sexo_filtro.setCurrentIndex(1)
+    dialogo.campo_grupos_filtro.setText("balanca, caixa")
+    dialogo._aceitar()
+    assert dialogo.result() == QDialog.Accepted
+    dados = dialogo.dados()
+    assert dados["parametros"] == {"dias": 3}
+    assert dados["filtros"] == {"sexo": "F", "grupos": ["balanca", "caixa"]}
+    assert dados["ativo"] is True
+    dialogo.campo_tipo.setCurrentIndex(2)
+    assert dialogo.pilha.currentIndex() == 2
+    dialogo.campo_tipo.setCurrentIndex(4)
+    assert dialogo.pilha.currentIndex() == 4
+    dialogo.campo_grupos_folga.setText("entregadores")
+    dialogo.spin_maximo_folgas.setValue(2)
+    dialogo._aceitar()
+    assert dialogo.dados()["parametros"] == {
+        "grupos": ["entregadores"],
+        "maximo_folgas": 2,
+    }
+
+
+def test_adicionar_regra_varios_grupos(qapp, contexto, monkeypatch):
+    monkeypatch.setattr(
+        "ui.auth.pedir_autenticacao", lambda *args, **kwargs: True
+    )
+
+    class DialogoFalso:
+        def __init__(self, regra=None, parent=None):
+            pass
+
+        def exec(self):
+            return True
+
+        def dados(self):
+            return {
+                "nome": "Cobertura",
+                "tipo": "cobertura_minima",
+                "ativo": True,
+                "parametros": {"grupos": ["balanca", "caixa"], "minimo": 2},
+                "filtros": {},
+            }
+
+    monkeypatch.setattr("ui.rules_view.RegraDialog", DialogoFalso)
+    mensagens = []
+    vista = RestricoesView(contexto, ao_notificar=mensagens.append)
+    vista._adicionar()
+    regras = contexto.regras.listar()
+    assert len(regras) == 2
+    assert {item.parametros["grupo"] for item in regras} == {"balanca", "caixa"}
+    assert all(item.parametros["minimo"] == 2 for item in regras)
+    assert {item.nome for item in regras} == {
+        "Cobertura (balanca)",
+        "Cobertura (caixa)",
+    }
+    assert any("2 regras" in texto for texto in mensagens)
+    cru = (contexto.diretorio_dados / "regras.json").read_text(encoding="utf-8")
+    assert "balanca" in cru and "caixa" in cru
 
 
 def test_dados_view(qapp, contexto, equipe):

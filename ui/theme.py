@@ -76,10 +76,10 @@ QFrame#card { background: @SUPERFICIE@; border: 1px solid @BORDA@; border-radius
 QFrame#sep { background: @BORDA_SUTIL@; max-height: 1px; border: none; }
 QLabel { background: transparent; color: @TEXTO@; }
 QLabel#titulo { font-size: 17px; font-weight: 600; }
-QLabel#marca { font-size: 16px; font-weight: 700; letter-spacing: 1.4px; color: @REALCE@; }
+QLabel#marca { font-size: 20px; font-weight: 700; letter-spacing: 1.4px; color: @REALCE@; }
 QLabel#secao { font-size: 13px; font-weight: 600; }
 QLabel#muted { color: @SUAVE@; font-size: 12px; }
-QLabel#textoSobre { color: @SUAVE@; font-size: 13px; }
+QLabel#textoSobre { color: @SUAVE@; font-size: 13px; padding: 4px 12px; }
 QLabel#textoSobre a { color: @REALCE@; font-weight: 600; text-decoration: none; }
 QLabel#celulaData { font-size: 11px; font-weight: 600; color: @TEXTO@; }
 QLabel#celulaDia { font-size: 10px; color: @SUAVE@; }
@@ -103,9 +103,9 @@ QPushButton#subtle:hover { background: @HOVER@; color: @TEXTO@; border-color: @B
 QPushButton#perigo { background: transparent; color: @ERRO@; border: 1px solid @BORDA@; }
 QPushButton#perigo:hover { background: rgba(248, 113, 113, 0.12); border-color: @ERRO@; }
 
-QPushButton#nav { background: transparent; border: none; border-radius: 4px; text-align: left; padding: 8px 14px; min-height: 34px; color: @SUAVE@; font-weight: 500; }
+QPushButton#nav { background: transparent; border: none; border-radius: 6px; text-align: left; padding: 8px 14px; min-height: 34px; color: @SUAVE@; font-weight: 500; }
 QPushButton#nav:hover { background: @HOVER@; color: @TEXTO@; }
-QPushButton#nav:checked { background: @SELECIONADO@; color: @NAV_TEXTO@; border-left: 3px solid @REALCE@; padding-left: 11px; font-weight: 600; }
+QPushButton#nav:checked { background: @SELECIONADO@; color: @NAV_TEXTO@; font-weight: 600; }
 
 QPushButton#blocoModelo { background: @SUPERFICIE@; border: 1px solid @BORDA@; border-radius: 6px; padding: 12px 8px; min-height: 108px; font-weight: 500; }
 QPushButton#blocoModelo:hover { background: @HOVER@; border-color: @SUAVE@; }
@@ -159,7 +159,7 @@ QHeaderView::section {
     border-right: 1px solid @BORDA_SUTIL@; border-bottom: 1px solid @BORDA@;
     padding: 6px 6px; font-weight: 600; font-size: 12px;
 }
-QTableCornerButton::section { background: @CONTROLE@; border: none; border-right: 1px solid @BORDA_SUTIL@; border-bottom: 1px solid @BORDA@; }
+QTableCornerButton::section { background: @BOTAO@; border: none; border-right: 1px solid @BORDA_SUTIL@; border-bottom: 1px solid @BORDA@; }
 
 QTabWidget::pane { background: transparent; border: none; }
 QTabBar::tab { background: transparent; color: @SUAVE@; border: none; border-bottom: 2px solid transparent; padding: 8px 16px; margin-right: 4px; font-weight: 500; }

@@ -412,7 +412,7 @@ class AgendaView(QWidget):
         self.aviso_periodo.hide()
         self.tabela.show()
         self.tabela.verticalHeader().setStyleSheet(
-            f"QHeaderView {{ background: {PALETA['FORA_FUNDO']}; }}"
+            f"QHeaderView {{ background: {PALETA['FUNDO']}; }}"
             f"QHeaderView::section {{ background: {PALETA['SEM_FUNDO']}; "
             f"color: {PALETA['TEXTO']}; "
             f"border-right: 1px solid {PALETA['BORDA_SUTIL']}; "

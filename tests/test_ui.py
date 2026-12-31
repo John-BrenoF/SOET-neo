@@ -415,6 +415,31 @@ def test_sobre_texto_centralizado(qapp, contexto):
     assert texto.height() >= texto.sizeHint().height() - 2
 
 
+def test_sobre_alinhamento_harmonico(qapp, contexto):
+    vista = SobreView(contexto)
+    vista.resize(1090, 820)
+    vista.show()
+    qapp.processEvents()
+    marca = next(r for r in vista.findChildren(QLabel) if r.text() == "SOET")
+    texto = next(r for r in vista.findChildren(QLabel) if "LUME-MIT" in r.text())
+    logo = vista.findChild(QLabel, "logoApp")
+    assert marca.alignment() & Qt.AlignCenter
+    assert logo.alignment() & Qt.AlignCenter
+    assert texto.alignment() == Qt.AlignJustify
+    assert texto.maximumWidth() == 720
+    assert texto.minimumWidth() == 420
+    assert texto.width() <= 720
+    versao = next(
+        r for r in vista.findChildren(QLabel) if r.text().startswith("v1.0.0")
+    )
+    topo_bloco = logo.mapTo(vista, QPoint(0, 0)).y()
+    base_bloco = versao.mapTo(vista, QPoint(0, 0)).y() + versao.height()
+    centro_bloco = (topo_bloco + base_bloco) / 2
+    assert abs(centro_bloco - vista.height() / 2) < 40
+    assert texto.height() >= texto.sizeHint().height() - 2
+    vista.close()
+
+
 def test_agenda_visao_anual(qapp, contexto, equipe):
     vista = criar_agenda(contexto, qapp)
     vista.botao_ano.setChecked(True)
@@ -1277,6 +1302,10 @@ def test_nav_ativa_tem_texto_e_icone_verdes(qapp, contexto):
     folha = qapp.styleSheet()
     assert "#d6e4da" in folha
     assert "#1a5c32" in folha
+    assert "border-left" not in folha
+    cabecalho = janela.agenda.tabela.verticalHeader().styleSheet()
+    assert "#f3f4f6" in cabecalho
+    assert "#d1d5db" not in cabecalho
     icone_ativo = janela.botoes_nav[0].icon().pixmap(18, 18).toImage()
     janela.trocar_pagina(1)
     icone_inativo = janela.botoes_nav[0].icon().pixmap(18, 18).toImage()
